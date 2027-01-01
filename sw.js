@@ -1,15 +1,15 @@
-const CACHE_NAME = 'habit-tracker-v9';
+const CACHE_NAME = 'habit-tracker-v10';
 const CORE_ASSETS = [
   './',
   './index.html',
   './track.html',
-  './styles.css?v=8',
-  './calendar-math.js?v=8',
-  './sync.js?v=8',
-  './dotmatrix.js?v=8',
-  './wheel.js?v=8',
-  './app.js?v=8',
-  './track.js?v=8',
+  './styles.css?v=10',
+  './calendar-math.js?v=10',
+  './sync.js?v=10',
+  './dotmatrix.js?v=10',
+  './wheel.js?v=10',
+  './app.js?v=10',
+  './track.js?v=10',
   './manifest.webmanifest',
   './assets/icon.jpg',
   './assets/icon-192.png',

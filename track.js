@@ -232,8 +232,16 @@
       head.className = 'habit-group-head';
       head.innerHTML = `
         <span class="habit-group-title"><span class="swatch" style="background:${cat.color}"></span> ${escapeHtml(cat.label)}</span>
-        <span class="habit-group-count">${catDone} / ${habits.length}</span>
+        <span class="habit-head-right">
+          <span class="habit-group-count">${catDone} / ${habits.length}</span>
+          <button type="button" class="col-add-btn" title="Add habit to ${escapeHtml(cat.label)}">+ Add</button>
+        </span>
       `;
+      head.querySelector('.col-add-btn').addEventListener('click', () => {
+        newHabitCategoryEl.value = cat.id;
+        newHabitInput.focus();
+        newHabitInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
       col.appendChild(head);
 
       const ul = document.createElement('ul');
@@ -378,9 +386,12 @@
       card.innerHTML = `
         <div class="hdc-head">
           <span class="hdc-cat">${escapeHtml(catLabel)} · ${escapeHtml(status.label)}</span>
-          <button type="button" class="hdc-check-btn ${isDoneSelectedDay ? 'is-done' : ''}" title="Toggle for selected day">
-            ${isDoneSelectedDay ? '✓ Done' : 'Mark'}
-          </button>
+          <div class="hdc-head-actions">
+            <button type="button" class="hdc-check-btn ${isDoneSelectedDay ? 'is-done' : ''}" title="Toggle for selected day">
+              ${isDoneSelectedDay ? '✓ Done' : 'Mark'}
+            </button>
+            <button type="button" class="hdc-del-btn" title="Remove ${escapeHtml(habit.name)}" aria-label="Remove ${escapeHtml(habit.name)}">✕</button>
+          </div>
         </div>
         <canvas class="hdc-canvas" width="210" height="52" aria-hidden="true"></canvas>
         <div class="hdc-body">
@@ -397,6 +408,12 @@
         e.stopPropagation();
         linkedHabitId = habit.id;
         toggleHabit(selectedKey, habit.id);
+      });
+
+      const cardDelBtn = card.querySelector('.hdc-del-btn');
+      cardDelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeHabit(habit.id);
       });
 
       card.addEventListener('click', () => {
