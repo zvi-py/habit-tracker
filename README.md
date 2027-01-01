@@ -1,4 +1,4 @@
-# ORBIT — Whole-Year Habit Tracker
+# Habit Tracker
 
 A minimalist, editorial paper-and-ink habit tracker centered on an interactive **365/366-day radial annual calendar** with 3D orbital astrolabe rings and animated dot-matrix micro-widgets.
 
