@@ -1,0 +1,414 @@
+/* ==========================================================================
+   ORBIT — Application Controller
+   ========================================================================== */
+
+(() => {
+  const Cal = window.OrbitCalendar;
+  const Wheel = window.OrbitWheel;
+  const Matrix = window.OrbitDotMatrix;
+
+  const PALETTE = ['#171715', '#C85A32', '#2F5D62', '#6E5A7D', '#3D6B35', '#9C6B2F'];
+
+  let state = Cal.loadState();
+  const todayKey = Cal.getTodayKey();
+  let currentYear = new Date().getFullYear();
+  let selectedKey = todayKey;
+  let filterHabitId = 'all';
+  let yearDays = Cal.buildYearDays(currentYear);
+
+  // DOM References
+  const yearLabelEl = document.getElementById('yearLabel');
+  const prevYearBtn = document.getElementById('prevYearBtn');
+  const nextYearBtn = document.getElementById('nextYearBtn');
+  const todayBtn = document.getElementById('todayBtn');
+  const themeEditorialBtn = document.getElementById('themeEditorialBtn');
+  const themeStudioBtn = document.getElementById('themeStudioBtn');
+  const wheelSvg = document.getElementById('yearWheel');
+  const tooltipEl = document.getElementById('wheelTooltip');
+
+  const filterPillsEl = document.getElementById('habitFilterPills');
+  const selectedDateMetaEl = document.getElementById('selectedDateMeta');
+  const selectedDateTitleEl = document.getElementById('selectedDateTitle');
+  const dayProgressBadgeEl = document.getElementById('dayProgressBadge');
+  const habitCheckListEl = document.getElementById('habitCheckList');
+  const addHabitForm = document.getElementById('addHabitForm');
+  const newHabitInput = document.getElementById('newHabitInput');
+  const dayNoteInput = document.getElementById('dayNoteInput');
+
+  const statTodayEl = document.getElementById('statTodayValue');
+  const statStreakEl = document.getElementById('statStreakValue');
+  const statYearEl = document.getElementById('statYearValue');
+  const statMoonLabelEl = document.getElementById('statMoonLabel');
+  const statMoonDateEl = document.getElementById('statMoonDate');
+
+  const monthArcDrawer = document.getElementById('monthArcDrawer');
+  const arcRomanEl = document.getElementById('arcRoman');
+  const arcMonthTitleEl = document.getElementById('arcMonthTitle');
+  const arcSeasonSubEl = document.getElementById('arcSeasonSub');
+  const arcTimelineEl = document.getElementById('arcTimeline');
+  const closeArcBtn = document.getElementById('closeArcBtn');
+
+  const backupBtn = document.getElementById('backupBtn');
+  const backupDialog = document.getElementById('backupDialog');
+  const closeBackupBtn = document.getElementById('closeBackupBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const importInput = document.getElementById('importInput');
+  const resetDemoBtn = document.getElementById('resetDemoBtn');
+
+  function applyTheme(mode) {
+    state.theme = mode === 'studio' ? 'studio' : 'editorial';
+    document.body.setAttribute('data-theme', state.theme);
+    themeEditorialBtn.classList.toggle('active', state.theme === 'editorial');
+    themeStudioBtn.classList.toggle('active', state.theme === 'studio');
+    Cal.saveState(state);
+  }
+
+  function setYear(year) {
+    currentYear = year;
+    yearDays = Cal.buildYearDays(currentYear);
+    yearLabelEl.textContent = String(currentYear);
+    if (!selectedKey.startsWith(`${currentYear}-`)) {
+      selectedKey = currentYear === Number(todayKey.slice(0, 4))
+        ? todayKey
+        : `${currentYear}-01-01`;
+    }
+    monthArcDrawer.hidden = true;
+    renderAll();
+  }
+
+  function renderFilterPills() {
+    filterPillsEl.innerHTML = '';
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = `filter-pill ${filterHabitId === 'all' ? 'active' : ''}`;
+    allBtn.textContent = 'All habits';
+    allBtn.addEventListener('click', () => {
+      filterHabitId = 'all';
+      renderAll();
+    });
+    filterPillsEl.appendChild(allBtn);
+
+    state.habits.forEach((h) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `filter-pill ${filterHabitId === h.id ? 'active' : ''}`;
+      btn.innerHTML = `<span class="swatch" style="background:${h.color}"></span><span>${escapeHtml(h.name)}</span>`;
+      btn.addEventListener('click', () => {
+        filterHabitId = h.id;
+        renderAll();
+      });
+      filterPillsEl.appendChild(btn);
+    });
+  }
+
+  function renderSelectedDayCard() {
+    const dayObj = yearDays.find(d => d.key === selectedKey) || yearDays[0];
+    const isToday = dayObj.key === todayKey;
+    const wk = String(dayObj.isoWeek).padStart(2, '0');
+    selectedDateMetaEl.textContent = `WEEK ${wk} · ${dayObj.weekdayShort.toUpperCase()}${isToday ? ' · TODAY' : ''}`;
+    selectedDateTitleEl.textContent = `${dayObj.monthName} ${dayObj.day}, ${dayObj.year}`;
+
+    const dayLogs = state.logs[dayObj.key] || [];
+    const validIds = new Set(state.habits.map(h => h.id));
+    const doneCount = dayLogs.filter(id => validIds.has(id)).length;
+    dayProgressBadgeEl.textContent = `${doneCount} / ${state.habits.length}`;
+
+    habitCheckListEl.innerHTML = '';
+    if (state.habits.length === 0) {
+      const empty = document.createElement('li');
+      empty.style.fontSize = '13px';
+      empty.style.color = 'var(--ink-soft)';
+      empty.style.padding = '8px 4px';
+      empty.textContent = 'Add your first habit below to start tracking.';
+      habitCheckListEl.appendChild(empty);
+    } else {
+      state.habits.forEach((habit) => {
+        const done = dayLogs.includes(habit.id);
+        const li = document.createElement('li');
+        li.className = `habit-item ${done ? 'is-done' : ''}`;
+
+        const left = document.createElement('div');
+        left.className = 'habit-left';
+        left.innerHTML = `
+          <span class="habit-check" aria-hidden="true">${done ? '✓' : ''}</span>
+          <span class="swatch" style="background:${done ? '#FAF8F3' : habit.color}"></span>
+          <span class="habit-name">${escapeHtml(habit.name)}</span>
+        `;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'habit-del-btn';
+        delBtn.title = `Remove ${habit.name}`;
+        delBtn.setAttribute('aria-label', `Remove ${habit.name}`);
+        delBtn.textContent = '✕';
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          removeHabit(habit.id);
+        });
+
+        li.appendChild(left);
+        li.appendChild(delBtn);
+        li.addEventListener('click', () => toggleHabit(dayObj.key, habit.id));
+        habitCheckListEl.appendChild(li);
+      });
+    }
+
+    dayNoteInput.value = state.notes[dayObj.key] || '';
+  }
+
+  function renderMetrics() {
+    const validIds = new Set(state.habits.map(h => h.id));
+    const totalHabits = state.habits.length;
+
+    // Selected day ratio
+    const selLogs = (state.logs[selectedKey] || []).filter(id => validIds.has(id));
+    const todayRatio = totalHabits > 0 ? selLogs.length / totalHabits : 0;
+    statTodayEl.textContent = `${Math.round(todayRatio * 100)}%`;
+
+    // Active streak
+    const streak = Cal.computeStreak(state, todayKey, filterHabitId);
+    statStreakEl.textContent = `${streak}d`;
+
+    // Year consistency (days with >= 1 habit logged in active year)
+    let loggedDays = 0;
+    yearDays.forEach((d) => {
+      const logs = (state.logs[d.key] || []).filter(id => validIds.has(id));
+      if (filterHabitId === 'all') {
+        if (logs.length > 0) loggedDays++;
+      } else if (logs.includes(filterHabitId)) {
+        loggedDays++;
+      }
+    });
+    const yearRatio = yearDays.length > 0 ? loggedDays / yearDays.length : 0;
+    statYearEl.textContent = `${Math.round(yearRatio * 100)}%`;
+
+    // Moon phase for selected day
+    const dayObj = yearDays.find(d => d.key === selectedKey) || yearDays[0];
+    statMoonLabelEl.textContent = dayObj.moon.name;
+    statMoonDateEl.textContent = `${dayObj.monthShort} ${dayObj.day}`;
+
+    Matrix.updateMetrics({
+      todayRatio,
+      streak,
+      yearRatio,
+      moonPhase: dayObj.moon.phase,
+    });
+  }
+
+  function renderWheel() {
+    Wheel.render({
+      svg: wheelSvg,
+      year: currentYear,
+      days: yearDays,
+      state,
+      selectedKey,
+      todayKey,
+      filterHabitId,
+      onSelectDay: (key) => {
+        selectedKey = key;
+        renderAll();
+      },
+      onHoverDay: (dayObj, ev) => {
+        if (!dayObj || !ev) {
+          tooltipEl.hidden = true;
+          return;
+        }
+        const validIds = new Set(state.habits.map(h => h.id));
+        const count = (state.logs[dayObj.key] || []).filter(id => validIds.has(id)).length;
+        const note = state.notes[dayObj.key];
+        tooltipEl.innerHTML = `
+          <strong>${dayObj.monthName.toUpperCase()} ${dayObj.day}</strong> · ${dayObj.weekdayShort} · W${dayObj.isoWeek}<br/>
+          <span>${count}/${state.habits.length} habits · ${dayObj.moon.name}</span>
+          ${note ? `<br/><em>“${escapeHtml(note)}”</em>` : ''}
+        `;
+        const frameRect = wheelSvg.getBoundingClientRect();
+        const x = ev.clientX - frameRect.left + 14;
+        const y = ev.clientY - frameRect.top - 18;
+        tooltipEl.style.left = `${Math.min(frameRect.width - 190, Math.max(8, x))}px`;
+        tooltipEl.style.top = `${Math.max(8, y)}px`;
+        tooltipEl.hidden = false;
+      },
+      onSelectMonth: (monthIndex) => openMonthArc(monthIndex),
+    });
+  }
+
+  function openMonthArc(monthIndex) {
+    const mInfo = Cal.MONTHS[monthIndex];
+    arcRomanEl.textContent = mInfo.roman;
+    arcMonthTitleEl.textContent = mInfo.name.toUpperCase();
+    arcSeasonSubEl.textContent = `${mInfo.season} · Quarter ${mInfo.quarter}`;
+
+    const monthDays = yearDays.filter(d => d.monthIndex === monthIndex);
+    const validIds = new Set(state.habits.map(h => h.id));
+    const entries = monthDays.filter(d => {
+      const logs = (state.logs[d.key] || []).filter(id => validIds.has(id));
+      return logs.length > 0 || state.notes[d.key] || d.astro;
+    });
+
+    arcTimelineEl.innerHTML = '';
+    if (entries.length === 0) {
+      const p = document.createElement('p');
+      p.style.fontSize = '12.5px';
+      p.style.color = 'var(--ink-soft)';
+      p.style.margin = '4px 0';
+      p.textContent = 'No logged days or notes in this month yet. Click any day on the ring to begin.';
+      arcTimelineEl.appendChild(p);
+    } else {
+      entries.slice(0, 12).forEach((d) => {
+        const logs = (state.logs[d.key] || []).filter(id => validIds.has(id));
+        const row = document.createElement('div');
+        row.className = 'arc-entry';
+        const title = state.notes[d.key] || d.astro || `${logs.length} of ${state.habits.length} habits completed`;
+        const sub = `${d.weekdayShort} · ${logs.length}/${state.habits.length} done · ${d.moon.name}`;
+        row.innerHTML = `
+          <span class="arc-entry-day">${d.day}</span>
+          <div>
+            <span class="arc-entry-title">${escapeHtml(title)}</span>
+            <span class="arc-entry-sub">${escapeHtml(sub)}</span>
+          </div>
+        `;
+        row.addEventListener('click', () => {
+          selectedKey = d.key;
+          monthArcDrawer.hidden = true;
+          renderAll();
+        });
+        arcTimelineEl.appendChild(row);
+      });
+    }
+    monthArcDrawer.hidden = false;
+  }
+
+  function toggleHabit(dateKey, habitId) {
+    const existing = state.logs[dateKey] ? [...state.logs[dateKey]] : [];
+    const idx = existing.indexOf(habitId);
+    if (idx >= 0) {
+      existing.splice(idx, 1);
+    } else {
+      existing.push(habitId);
+    }
+    if (existing.length === 0) {
+      delete state.logs[dateKey];
+    } else {
+      state.logs[dateKey] = existing;
+    }
+    Cal.saveState(state);
+    Matrix.triggerRipple();
+    renderAll();
+  }
+
+  function addHabit(name) {
+    const clean = name.trim();
+    if (!clean) return;
+    const color = PALETTE[state.habits.length % PALETTE.length];
+    state.habits.push({
+      id: `h-${Date.now().toString(36)}`,
+      name: clean,
+      color,
+    });
+    Cal.saveState(state);
+    Matrix.triggerRipple();
+    renderAll();
+  }
+
+  function removeHabit(habitId) {
+    state.habits = state.habits.filter(h => h.id !== habitId);
+    if (filterHabitId === habitId) filterHabitId = 'all';
+    Cal.saveState(state);
+    renderAll();
+  }
+
+  function renderAll() {
+    renderFilterPills();
+    renderSelectedDayCard();
+    renderMetrics();
+    renderWheel();
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Event Listeners
+  prevYearBtn.addEventListener('click', () => setYear(currentYear - 1));
+  nextYearBtn.addEventListener('click', () => setYear(currentYear + 1));
+  todayBtn.addEventListener('click', () => {
+    const y = Number(todayKey.slice(0, 4));
+    selectedKey = todayKey;
+    if (y !== currentYear) setYear(y);
+    else renderAll();
+  });
+
+  themeEditorialBtn.addEventListener('click', () => applyTheme('editorial'));
+  themeStudioBtn.addEventListener('click', () => applyTheme('studio'));
+
+  addHabitForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    addHabit(newHabitInput.value);
+    newHabitInput.value = '';
+  });
+
+  dayNoteInput.addEventListener('input', () => {
+    const val = dayNoteInput.value.trim();
+    if (val) state.notes[selectedKey] = val;
+    else delete state.notes[selectedKey];
+    Cal.saveState(state);
+    renderWheel();
+  });
+
+  closeArcBtn.addEventListener('click', () => {
+    monthArcDrawer.hidden = true;
+  });
+
+  backupBtn.addEventListener('click', () => backupDialog.showModal());
+  closeBackupBtn.addEventListener('click', () => backupDialog.close());
+
+  exportBtn.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `orbit-habits-${currentYear}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  importInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (Array.isArray(parsed.habits) && parsed.logs) {
+          state = parsed;
+          Cal.saveState(state);
+          applyTheme(state.theme || 'editorial');
+          renderAll();
+          backupDialog.close();
+        }
+      } catch {
+        // Ignore invalid JSON silently
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  resetDemoBtn.addEventListener('click', () => {
+    state = Cal.createStarterState();
+    Cal.saveState(state);
+    applyTheme(state.theme);
+    renderAll();
+    backupDialog.close();
+  });
+
+  // Initialize
+  applyTheme(state.theme || 'editorial');
+  yearLabelEl.textContent = String(currentYear);
+  renderAll();
+  Matrix.start();
+})();

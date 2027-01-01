@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Whole-Year Habit Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="editorial">
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◎</span>
+      <div class="brand-text">
+        <h1>ORBIT</h1>
+        <span class="brand-sub">A whole year in your hands</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="year-switcher" role="group" aria-label="Select year">
+        <button id="prevYearBtn" class="icon-btn" title="Previous year" aria-label="Previous year">‹</button>
+        <span id="yearLabel" class="year-label">2027</span>
+        <button id="nextYearBtn" class="icon-btn" title="Next year" aria-label="Next year">›</button>
+      </div>
+
+      <button id="todayBtn" class="pill-btn" title="Jump to today">Today</button>
+
+      <div class="theme-toggle" role="group" aria-label="Widget palette">
+        <button id="themeEditorialBtn" class="seg-btn active" data-mode="editorial">Ink</button>
+        <button id="themeStudioBtn" class="seg-btn" data-mode="studio">Studio</button>
+      </div>
+
+      <button id="backupBtn" class="pill-btn subtle" title="Export or import your habits">Backup</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- HERO: WHOLE-YEAR RADIAL CALENDAR -->
+    <section class="wheel-stage" aria-label="Whole-year radial habit calendar">
+      <div class="wheel-frame">
+        <!-- Pin-1 Inspired 3D Celestial Astrolabe Rings -->
+        <div class="astrolabe-layer" aria-hidden="true">
+          <svg class="astro-ring ring-a" viewBox="0 0 600 600">
+            <circle cx="300" cy="300" r="245" fill="none" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.28" />
+            <circle cx="300" cy="300" r="232" fill="none" stroke="currentColor" stroke-width="0.6" stroke-opacity="0.18" stroke-dasharray="2 6" />
+            <g class="astro-ticks" stroke="currentColor" stroke-opacity="0.32"></g>
+          </svg>
+          <svg class="astro-ring ring-b" viewBox="0 0 600 600">
+            <circle cx="300" cy="300" r="205" fill="none" stroke="currentColor" stroke-width="0.8" stroke-opacity="0.24" />
+            <circle cx="300" cy="300" r="192" fill="none" stroke="currentColor" stroke-width="0.55" stroke-opacity="0.16" />
+            <line x1="300" y1="95" x2="300" y2="505" stroke="currentColor" stroke-width="0.5" stroke-opacity="0.14" />
+            <line x1="95" y1="300" x2="505" y2="300" stroke="currentColor" stroke-width="0.5" stroke-opacity="0.14" />
+          </svg>
+          <svg class="astro-ring ring-c" viewBox="0 0 600 600">
+            <circle cx="300" cy="300" r="158" fill="none" stroke="currentColor" stroke-width="0.85" stroke-opacity="0.22" />
+            <circle cx="300" cy="300" r="146" fill="none" stroke="currentColor" stroke-width="0.5" stroke-opacity="0.14" stroke-dasharray="1 8" />
+          </svg>
+        </div>
+
+        <!-- Precision Whole-Year SVG Calendar -->
+        <svg id="yearWheel" class="year-wheel" viewBox="0 0 1000 1000" role="img" aria-label="Interactive 365-day circular calendar"></svg>
+
+        <!-- Hover Tooltip -->
+        <div id="wheelTooltip" class="wheel-tooltip" hidden></div>
+
+        <!-- Editorial Curved Month Arc Drawer (Image 1 inspiration) -->
+        <aside id="monthArcDrawer" class="month-arc-drawer" hidden aria-label="Month overview">
+          <div class="arc-drawer-head">
+            <div>
+              <span id="arcRoman" class="arc-roman">IX</span>
+              <h2 id="arcMonthTitle">SEPTEMBER</h2>
+            </div>
+            <button id="closeArcBtn" class="icon-btn" aria-label="Close month view">✕</button>
+          </div>
+          <p id="arcSeasonSub" class="arc-season-sub">Autumn · Quarter 3</p>
+          <div id="arcTimeline" class="arc-timeline"></div>
+        </aside>
+      </div>
+
+      <!-- Habit Filter Bar right beneath the wheel -->
+      <div class="wheel-filter-bar">
+        <span class="filter-label">Ring view:</span>
+        <div id="habitFilterPills" class="filter-pills"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: SIMPLE CHECK-IN & DOT-MATRIX WIDGETS -->
+    <aside class="tracker-panel" aria-label="Daily habit check-in and overview">
+      <!-- Selected Date Card -->
+      <section class="day-card">
+        <div class="day-card-head">
+          <div>
+            <span id="selectedDateMeta" class="meta-mono">WEEK 01 · FRI</span>
+            <h2 id="selectedDateTitle" class="serif-title">January 1, 2027</h2>
+          </div>
+          <span id="dayProgressBadge" class="progress-badge">0 / 4</span>
+        </div>
+
+        <ul id="habitCheckList" class="habit-list" aria-label="Habits for selected date"></ul>
+
+        <!-- Quick Add Habit -->
+        <form id="addHabitForm" class="add-habit-form">
+          <input
+            id="newHabitInput"
+            type="text"
+            maxlength="36"
+            placeholder="+ Add a simple habit..."
+            autocomplete="off"
+          />
+          <button type="submit" class="add-btn">Add</button>
+        </form>
+
+        <!-- Simple 1-line Note (shows in Image-1 Month Arc) -->
+        <div class="note-row">
+          <input
+            id="dayNoteInput"
+            type="text"
+            maxlength="80"
+            placeholder="Optional milestone or note for this day..."
+            autocomplete="off"
+          />
+        </div>
+      </section>
+
+      <!-- Pin-2 Inspired Dot-Matrix Micro-Widgets -->
+      <section class="widgets-grid" aria-label="Habit metrics">
+        <article class="dm-widget w-today" data-widget="today">
+          <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+          <div class="dm-meta">
+            <span class="dm-label">Daily pulse</span>
+            <strong id="statTodayValue" class="dm-value">0%</strong>
+          </div>
+        </article>
+
+        <article class="dm-widget w-streak" data-widget="streak">
+          <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+          <div class="dm-meta">
+            <span class="dm-label">Active streak</span>
+            <strong id="statStreakValue" class="dm-value">0d</strong>
+          </div>
+        </article>
+
+        <article class="dm-widget w-year" data-widget="year">
+          <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+          <div class="dm-meta">
+            <span class="dm-label">Year logged</span>
+            <strong id="statYearValue" class="dm-value">0%</strong>
+          </div>
+        </article>
+
+        <article class="dm-widget w-moon" data-widget="moon">
+          <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+          <div class="dm-meta">
+            <span id="statMoonLabel" class="dm-label">Lunar phase</span>
+            <strong id="statMoonDate" class="dm-value">Jan 1</strong>
+          </div>
+        </article>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Backup / Data Modal -->
+  <dialog id="backupDialog" class="clean-dialog">
+    <div class="dialog-head">
+      <h3>Habit Data Backup</h3>
+      <button id="closeBackupBtn" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <p class="dialog-desc">Your habits live locally in your browser. Export a JSON copy anytime or restore one.</p>
+    <div class="dialog-actions">
+      <button id="exportBtn" class="pill-btn">Download JSON</button>
+      <label class="pill-btn subtle file-label">
+        Import JSON
+        <input id="importInput" type="file" accept=".json,application/json" hidden />
+      </label>
+      <button id="resetDemoBtn" class="pill-btn danger">Reset Sample Data</button>
+    </div>
+  </dialog>
+
+  <script src="calendar-math.js"></script>
+  <script src="dotmatrix.js"></script>
+  <script src="wheel.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
