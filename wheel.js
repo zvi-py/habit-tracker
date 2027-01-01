@@ -313,18 +313,21 @@ window.OrbitWheel = (() => {
 
       if (d.key === selectedKey) selectedAngleMid = aMid;
 
+      const isPassed = d.key < todayKey;
+      const isToday = d.key === todayKey;
+
       const dayLogs = state.logs[d.key] || [];
-      // Filter to existing habits
       const validIds = new Set(state.habits.map(h => h.id));
       const completedCount = dayLogs.filter(id => validIds.has(id)).length;
       const ratio = totalHabits > 0 ? completedCount / totalHabits : 0;
       const singleDone = activeHabit ? dayLogs.includes(activeHabit.id) : false;
 
-      // Base day cell
+      // Base day cell: passed days colored out in crisp black ink
       const baseClass = [
         'day-wedge',
-        d.isWeekend ? 'is-weekend' : '',
-        d.key === todayKey ? 'is-today' : '',
+        isPassed ? 'is-passed' : '',
+        !isPassed && d.isWeekend ? 'is-weekend' : '',
+        isToday ? 'is-today' : '',
         d.key === selectedKey ? 'is-selected' : '',
       ].filter(Boolean).join(' ');
 
@@ -339,24 +342,23 @@ window.OrbitWheel = (() => {
       wedge.addEventListener('mouseleave', () => onHoverDay && onHoverDay(null, null));
       daysGroup.appendChild(wedge);
 
-      // Habit fill layer inside the radial wedge
+      // Habit fill indicator inside the radial wedge (visible over both black passed days & paper days)
       if (activeHabit) {
         if (singleDone) {
           const fillPath = el('path', {
-            d: ringSectorPath(R_DAY_IN + 3, R_DAY_OUT - 3, a0 + 0.08, a1 - 0.08),
-            fill: activeHabit.color,
-            'fill-opacity': '0.88',
+            d: ringSectorPath(R_DAY_IN + 4, R_DAY_OUT - 4, a0 + 0.08, a1 - 0.08),
+            fill: activeHabit.color === '#171715' && isPassed ? '#C85A32' : activeHabit.color,
+            'fill-opacity': '0.92',
             class: 'day-habit-fill',
           });
           daysGroup.appendChild(fillPath);
         }
       } else if (completedCount > 0) {
-        const fillOut = R_DAY_IN + (R_DAY_OUT - R_DAY_IN) * Math.max(0.22, ratio);
-        const fillOpacity = (0.24 + ratio * 0.68).toFixed(2);
+        const stripOut = R_DAY_IN + 10 + (R_DAY_OUT - R_DAY_IN - 16) * ratio * 0.45;
         const fillPath = el('path', {
-          d: ringSectorPath(R_DAY_IN + 2, fillOut, a0 + 0.08, a1 - 0.08),
-          fill: '#181816',
-          'fill-opacity': fillOpacity,
+          d: ringSectorPath(R_DAY_IN + 3, stripOut, a0 + 0.09, a1 - 0.09),
+          fill: '#C85A32',
+          'fill-opacity': (0.55 + ratio * 0.42).toFixed(2),
           class: 'day-habit-fill',
         });
         daysGroup.appendChild(fillPath);
@@ -369,7 +371,7 @@ window.OrbitWheel = (() => {
           cx: notePt.x.toFixed(2),
           cy: notePt.y.toFixed(2),
           r: '1.7',
-          class: 'day-note-dot',
+          class: isPassed ? 'day-note-dot is-on-dark' : 'day-note-dot',
         }));
       }
 
@@ -381,7 +383,11 @@ window.OrbitWheel = (() => {
         y1: t1.y.toFixed(2),
         x2: t2.x.toFixed(2),
         y2: t2.y.toFixed(2),
-        class: d.day === 1 ? 'wheel-hairline-strong' : 'wheel-tick-thin',
+        class: d.day === 1
+          ? 'wheel-hairline-strong'
+          : isPassed
+            ? 'wheel-tick-on-dark'
+            : 'wheel-tick-thin',
       }));
 
       // Outer day number (01..31) rotated tangentially like Image 2

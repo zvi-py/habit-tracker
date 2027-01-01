@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ORBIT — Application Controller
+   Habit Tracker — Two-View Application Controller
    ========================================================================== */
 
 (() => {
@@ -14,12 +14,26 @@
   let currentYear = new Date().getFullYear();
   let selectedKey = todayKey;
   let filterHabitId = 'all';
+  let currentView = 'landing';
   let yearDays = Cal.buildYearDays(currentYear);
 
   // DOM References
+  const landingViewEl = document.getElementById('landingView');
+  const trackingViewEl = document.getElementById('trackingView');
+  const backToYearBtn = document.getElementById('backToYearBtn');
+  const goTrackTopBtn = document.getElementById('goTrackTopBtn');
+  const goTrackBottomBtn = document.getElementById('goTrackBottomBtn');
+  const openYearFromDayBtn = document.getElementById('openYearFromDayBtn');
+
+  const passedDaysTextEl = document.getElementById('passedDaysText');
+  const todayLabelTextEl = document.getElementById('todayLabelText');
+  const leftDaysTextEl = document.getElementById('leftDaysText');
+
   const yearLabelEl = document.getElementById('yearLabel');
   const prevYearBtn = document.getElementById('prevYearBtn');
   const nextYearBtn = document.getElementById('nextYearBtn');
+  const prevDayBtn = document.getElementById('prevDayBtn');
+  const nextDayBtn = document.getElementById('nextDayBtn');
   const todayBtn = document.getElementById('todayBtn');
   const themeEditorialBtn = document.getElementById('themeEditorialBtn');
   const themeStudioBtn = document.getElementById('themeStudioBtn');
@@ -55,6 +69,19 @@
   const importInput = document.getElementById('importInput');
   const resetDemoBtn = document.getElementById('resetDemoBtn');
 
+  function setView(viewName) {
+    currentView = viewName === 'tracking' ? 'tracking' : 'landing';
+    document.body.setAttribute('data-view', currentView);
+    landingViewEl.hidden = currentView !== 'landing';
+    trackingViewEl.hidden = currentView !== 'tracking';
+    tooltipEl.hidden = true;
+    monthArcDrawer.hidden = true;
+    window.scrollTo(0, 0);
+    if (currentView === 'tracking') {
+      Matrix.triggerRipple();
+    }
+  }
+
   function applyTheme(mode) {
     state.theme = mode === 'studio' ? 'studio' : 'editorial';
     document.body.setAttribute('data-theme', state.theme);
@@ -74,6 +101,34 @@
     }
     monthArcDrawer.hidden = true;
     renderAll();
+  }
+
+  function shiftSelectedDay(delta) {
+    const dt = Cal.parseDateKey(selectedKey);
+    dt.setDate(dt.getDate() + delta);
+    const nextKey = Cal.toDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    selectedKey = nextKey;
+    if (dt.getFullYear() !== currentYear) {
+      currentYear = dt.getFullYear();
+      yearDays = Cal.buildYearDays(currentYear);
+      yearLabelEl.textContent = String(currentYear);
+    }
+    renderAll();
+  }
+
+  function renderPassedSummary() {
+    let passed = 0;
+    let remaining = 0;
+    yearDays.forEach((d) => {
+      if (d.key < todayKey) passed++;
+      else if (d.key > todayKey) remaining++;
+    });
+
+    const todayObj = Cal.parseDateKey(todayKey);
+    const mShort = Cal.MONTHS[todayObj.getMonth()].short;
+    passedDaysTextEl.textContent = `${passed} passed`;
+    todayLabelTextEl.textContent = `Today · ${mShort} ${todayObj.getDate()}`;
+    leftDaysTextEl.textContent = `${remaining} left`;
   }
 
   function renderFilterPills() {
@@ -112,7 +167,7 @@
     const dayLogs = state.logs[dayObj.key] || [];
     const validIds = new Set(state.habits.map(h => h.id));
     const doneCount = dayLogs.filter(id => validIds.has(id)).length;
-    dayProgressBadgeEl.textContent = `${doneCount} / ${state.habits.length}`;
+    dayProgressBadgeEl.textContent = `${doneCount} / ${state.habits.length} completed`;
 
     habitCheckListEl.innerHTML = '';
     if (state.habits.length === 0) {
@@ -161,16 +216,13 @@
     const validIds = new Set(state.habits.map(h => h.id));
     const totalHabits = state.habits.length;
 
-    // Selected day ratio
     const selLogs = (state.logs[selectedKey] || []).filter(id => validIds.has(id));
     const todayRatio = totalHabits > 0 ? selLogs.length / totalHabits : 0;
     statTodayEl.textContent = `${Math.round(todayRatio * 100)}%`;
 
-    // Active streak
     const streak = Cal.computeStreak(state, todayKey, filterHabitId);
     statStreakEl.textContent = `${streak}d`;
 
-    // Year consistency (days with >= 1 habit logged in active year)
     let loggedDays = 0;
     yearDays.forEach((d) => {
       const logs = (state.logs[d.key] || []).filter(id => validIds.has(id));
@@ -183,7 +235,6 @@
     const yearRatio = yearDays.length > 0 ? loggedDays / yearDays.length : 0;
     statYearEl.textContent = `${Math.round(yearRatio * 100)}%`;
 
-    // Moon phase for selected day
     const dayObj = yearDays.find(d => d.key === selectedKey) || yearDays[0];
     statMoonLabelEl.textContent = dayObj.moon.name;
     statMoonDateEl.textContent = `${dayObj.monthShort} ${dayObj.day}`;
@@ -208,6 +259,7 @@
       onSelectDay: (key) => {
         selectedKey = key;
         renderAll();
+        setView('tracking');
       },
       onHoverDay: (dayObj, ev) => {
         if (!dayObj || !ev) {
@@ -217,9 +269,10 @@
         const validIds = new Set(state.habits.map(h => h.id));
         const count = (state.logs[dayObj.key] || []).filter(id => validIds.has(id)).length;
         const note = state.notes[dayObj.key];
+        const statusTag = dayObj.key < todayKey ? 'Passed' : dayObj.key === todayKey ? 'Today' : 'Upcoming';
         tooltipEl.innerHTML = `
-          <strong>${dayObj.monthName.toUpperCase()} ${dayObj.day}</strong> · ${dayObj.weekdayShort} · W${dayObj.isoWeek}<br/>
-          <span>${count}/${state.habits.length} habits · ${dayObj.moon.name}</span>
+          <strong>${dayObj.monthName.toUpperCase()} ${dayObj.day}</strong> · ${dayObj.weekdayShort} · ${statusTag}<br/>
+          <span>${count}/${state.habits.length} habits · Click to track</span>
           ${note ? `<br/><em>“${escapeHtml(note)}”</em>` : ''}
         `;
         const frameRect = wheelSvg.getBoundingClientRect();
@@ -270,8 +323,8 @@
         `;
         row.addEventListener('click', () => {
           selectedKey = d.key;
-          monthArcDrawer.hidden = true;
           renderAll();
+          setView('tracking');
         });
         arcTimelineEl.appendChild(row);
       });
@@ -319,6 +372,7 @@
   }
 
   function renderAll() {
+    renderPassedSummary();
     renderFilterPills();
     renderSelectedDayCard();
     renderMetrics();
@@ -333,9 +387,17 @@
       .replace(/"/g, '&quot;');
   }
 
-  // Event Listeners
+  // Navigation Events
+  goTrackTopBtn.addEventListener('click', () => setView('tracking'));
+  goTrackBottomBtn.addEventListener('click', () => setView('tracking'));
+  backToYearBtn.addEventListener('click', () => setView('landing'));
+  openYearFromDayBtn.addEventListener('click', () => setView('landing'));
+
+  // Calendar & Habit Events
   prevYearBtn.addEventListener('click', () => setYear(currentYear - 1));
   nextYearBtn.addEventListener('click', () => setYear(currentYear + 1));
+  prevDayBtn.addEventListener('click', () => shiftSelectedDay(-1));
+  nextDayBtn.addEventListener('click', () => shiftSelectedDay(1));
   todayBtn.addEventListener('click', () => {
     const y = Number(todayKey.slice(0, 4));
     selectedKey = todayKey;
@@ -372,7 +434,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `orbit-habits-${currentYear}.json`;
+    a.download = `habit-tracker-${currentYear}.json`;
     a.click();
     URL.revokeObjectURL(url);
   });
@@ -410,9 +472,10 @@
   applyTheme(state.theme || 'editorial');
   yearLabelEl.textContent = String(currentYear);
   renderAll();
+  setView('landing');
   Matrix.start();
 
-  // Offline PWA Service Worker & Install Prompt (Miso pattern)
+  // Offline PWA Service Worker & Install Prompt
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
