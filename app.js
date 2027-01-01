@@ -30,8 +30,11 @@
   const leftDaysTextEl = document.getElementById('leftDaysText');
 
   const yearLabelEl = document.getElementById('yearLabel');
+  const landingYearLabelEl = document.getElementById('landingYearLabel');
   const prevYearBtn = document.getElementById('prevYearBtn');
   const nextYearBtn = document.getElementById('nextYearBtn');
+  const landingPrevYearBtn = document.getElementById('landingPrevYearBtn');
+  const landingNextYearBtn = document.getElementById('landingNextYearBtn');
   const prevDayBtn = document.getElementById('prevDayBtn');
   const nextDayBtn = document.getElementById('nextDayBtn');
   const todayBtn = document.getElementById('todayBtn');
@@ -97,6 +100,7 @@
     currentYear = year;
     yearDays = Cal.buildYearDays(currentYear);
     yearLabelEl.textContent = String(currentYear);
+    if (landingYearLabelEl) landingYearLabelEl.textContent = String(currentYear);
     if (!selectedKey.startsWith(`${currentYear}-`)) {
       selectedKey = currentYear === Number(todayKey.slice(0, 4))
         ? todayKey
@@ -115,6 +119,7 @@
       currentYear = dt.getFullYear();
       yearDays = Cal.buildYearDays(currentYear);
       yearLabelEl.textContent = String(currentYear);
+      if (landingYearLabelEl) landingYearLabelEl.textContent = String(currentYear);
     }
     renderAll();
   }
@@ -535,6 +540,8 @@
   // Calendar & Habit Events
   prevYearBtn.addEventListener('click', () => setYear(currentYear - 1));
   nextYearBtn.addEventListener('click', () => setYear(currentYear + 1));
+  if (landingPrevYearBtn) landingPrevYearBtn.addEventListener('click', () => setYear(currentYear - 1));
+  if (landingNextYearBtn) landingNextYearBtn.addEventListener('click', () => setYear(currentYear + 1));
   prevDayBtn.addEventListener('click', () => shiftSelectedDay(-1));
   nextDayBtn.addEventListener('click', () => shiftSelectedDay(1));
   todayBtn.addEventListener('click', () => {
@@ -610,6 +617,7 @@
   // Initialize
   applyTheme(state.theme || 'editorial');
   yearLabelEl.textContent = String(currentYear);
+  if (landingYearLabelEl) landingYearLabelEl.textContent = String(currentYear);
   renderAll();
   setView('landing');
   Matrix.start();
@@ -622,26 +630,33 @@
   }
 
   const installAppBtn = document.getElementById('installAppBtn');
+  const landingInstallBtn = document.getElementById('landingInstallBtn');
   let deferredPrompt = null;
+
+  function setInstallVisible(show) {
+    if (installAppBtn) installAppBtn.hidden = !show;
+    if (landingInstallBtn) landingInstallBtn.hidden = !show;
+  }
+
+  async function triggerInstall() {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    setInstallVisible(false);
+  }
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    if (installAppBtn) installAppBtn.hidden = false;
+    setInstallVisible(true);
   });
 
-  if (installAppBtn) {
-    installAppBtn.addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      installAppBtn.hidden = true;
-    });
-  }
+  if (installAppBtn) installAppBtn.addEventListener('click', triggerInstall);
+  if (landingInstallBtn) landingInstallBtn.addEventListener('click', triggerInstall);
 
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
-    if (installAppBtn) installAppBtn.hidden = true;
+    setInstallVisible(false);
   });
 })();

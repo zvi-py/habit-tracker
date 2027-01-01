@@ -73,10 +73,41 @@
   </header>
 
   <!-- ===================================================================
-       VIEW 1: FIRST LANDING PAGE — FULL-VIEWPORT ZERO-SCROLL CALENDAR
+       VIEW 1: FIRST LANDING PAGE — LEFT EDITORIAL + RIGHT FULL-HEIGHT WHEEL
        =================================================================== -->
   <main id="landingView" class="landing-view" aria-label="Whole-year calendar landing page">
-    <div class="landing-wheel-wrap">
+    <div class="landing-left">
+      <div class="landing-brand-block">
+        <img class="landing-orb-icon" src="assets/icon.jpg" alt="Habit Tracker icon" width="44" height="44" />
+        <h1 class="landing-display-title">
+          <span>Habit</span>
+          <span>Tracker</span>
+        </h1>
+        <div class="landing-year-row" role="group" aria-label="Select year">
+          <button id="landingPrevYearBtn" class="icon-btn" title="Previous year" aria-label="Previous year">‹</button>
+          <span id="landingYearLabel" class="landing-year-num">2027</span>
+          <button id="landingNextYearBtn" class="icon-btn" title="Next year" aria-label="Next year">›</button>
+        </div>
+      </div>
+
+      <div class="landing-bottom-block">
+        <p class="landing-tagline">A whole year in your hands</p>
+        <div class="passed-summary">
+          <span class="legend-chip"><i class="swatch-black"></i><span id="passedDaysText">0 passed</span></span>
+          <span class="legend-chip"><i class="swatch-today"></i><span id="todayLabelText">Today · Jan 1</span></span>
+          <span class="legend-chip"><i class="swatch-paper"></i><span id="leftDaysText">364 left</span></span>
+        </div>
+        <div class="landing-cta-row">
+          <button id="goTrackBottomBtn" class="cta-track-btn">
+            <span>Track Habits</span>
+            <span class="cta-arrow" aria-hidden="true">→</span>
+          </button>
+          <button id="landingInstallBtn" class="pill-btn subtle" hidden title="Install Habit Tracker">Install</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="landing-right">
       <div class="wheel-frame wheel-frame-hero">
         <!-- Pin-1 Inspired 3D Celestial Astrolabe Rings -->
         <div class="astrolabe-layer" aria-hidden="true">
@@ -117,20 +148,6 @@
         </aside>
       </div>
     </div>
-
-    <!-- Compact Landing Footer Strip (fits inside 100dvh on desktop & mobile) -->
-    <footer class="landing-bar">
-      <div class="passed-summary">
-        <span class="legend-chip"><i class="swatch-black"></i><span id="passedDaysText">0 passed</span></span>
-        <span class="legend-chip"><i class="swatch-today"></i><span id="todayLabelText">Today · Jan 1</span></span>
-        <span class="legend-chip"><i class="swatch-paper"></i><span id="leftDaysText">364 left</span></span>
-      </div>
-
-      <button id="goTrackBottomBtn" class="cta-track-btn">
-        <span>Track Habits</span>
-        <span class="cta-arrow" aria-hidden="true">→</span>
-      </button>
-    </footer>
   </main>
 
   <!-- ===================================================================
