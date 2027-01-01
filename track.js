@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Habit Tracker — Dedicated Habit Tracking Page Controller (track.html)
+   Habit Tracker — Columns Top + Colorful Consistency Matrix Bottom
    ========================================================================== */
 
 (() => {
@@ -16,9 +16,9 @@
   let currentYear = Number(selectedKey.slice(0, 4));
   let yearDays = Cal.buildYearDays(currentYear);
 
-  // Default linked habit to the first habit so the colored widget is immediately linked to a habit
-  let filterHabitId = state.habits[0] ? state.habits[0].id : 'all';
-  let activeTab = 'routine'; // 'routine' | 'nonneg' | 'matrix' | 'all'
+  let linkedHabitId = state.habits[0] ? state.habits[0].id : 'all';
+  let activeTab = 'routine'; // 'routine' | 'nonneg' | 'all'
+  let visualFilter = 'all'; // 'all' | 'consistent' | 'needs_work' | 'cat:morning' | ...
   let editingHabitId = null;
 
   // DOM References
@@ -28,8 +28,6 @@
   const themeEditorialBtn = document.getElementById('themeEditorialBtn');
   const themeStudioBtn = document.getElementById('themeStudioBtn');
 
-  const filterPillsEl = document.getElementById('habitFilterPills');
-  const habitSelectFocusEl = document.getElementById('habitSelectFocus');
   const selectedDateMetaEl = document.getElementById('selectedDateMeta');
   const selectedDateTitleEl = document.getElementById('selectedDateTitle');
   const dayProgressBadgeEl = document.getElementById('dayProgressBadge');
@@ -40,8 +38,11 @@
   const newHabitCategoryEl = document.getElementById('newHabitCategory');
   const dayNoteInput = document.getElementById('dayNoteInput');
 
-  const linkedHabitTitleEl = document.getElementById('linkedHabitTitle');
-  const linkedHabitCountsEl = document.getElementById('linkedHabitCounts');
+  const consistentCountPillEl = document.getElementById('consistentCountPill');
+  const needsWorkCountPillEl = document.getElementById('needsWorkCountPill');
+  const visualFilterPillsEl = document.getElementById('visualFilterPills');
+  const bottomMatrixGridEl = document.getElementById('bottomMatrixGrid');
+
   const statTodayLabelEl = document.getElementById('statTodayLabel');
   const statTodayEl = document.getElementById('statTodayValue');
   const statStreakEl = document.getElementById('statStreakValue');
@@ -90,59 +91,271 @@
     renderAll();
   }
 
-  function linkHabit(habitId) {
-    filterHabitId = habitId;
-    Matrix.triggerRipple();
-    renderAll();
+  function classifyConsistency(stats) {
+    if (stats.doneCount > 0 && stats.rate >= 70) return { key: 'consistent', label: 'Consistent ✓' };
+    if (stats.missedCount > 0) return { key: 'needs_work', label: 'Needs work' };
+    return { key: 'building', label: 'Start today' };
   }
 
-  function renderFilterControls() {
-    filterPillsEl.innerHTML = '';
+  function buildHabitListItem(habit, idx, dayLogs) {
+    const done = dayLogs.includes(habit.id);
+    const stats = Cal.computeHabitStats(state, habit.id, todayKey, yearDays);
+    const cardTheme = Cal.getCardTheme(habit, idx);
+    const isLinked = linkedHabitId === habit.id;
 
-    const groupOptions = [
-      { id: 'all', label: 'All habits', color: null },
-      ...Cal.CATEGORIES.map(c => ({ id: `cat:${c.id}`, label: c.label, color: c.color })),
+    const li = document.createElement('li');
+    li.className = `habit-item ${done ? 'is-done' : ''} ${isLinked ? 'is-linked-row' : ''}`;
+
+    if (editingHabitId === habit.id) {
+      const editForm = document.createElement('form');
+      editForm.className = 'habit-left';
+      editForm.style.gap = '6px';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 80;
+      input.value = habit.name;
+      input.style.flex = '1';
+      input.style.padding = '5px 8px';
+      input.style.borderRadius = '8px';
+      input.style.border = '1px solid currentColor';
+      input.style.background = 'var(--paper)';
+      input.style.color = 'var(--ink)';
+      input.style.fontSize = '13px';
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'submit';
+      saveBtn.className = 'add-btn';
+      saveBtn.style.padding = '5px 10px';
+      saveBtn.textContent = 'Save';
+
+      editForm.appendChild(input);
+      editForm.appendChild(saveBtn);
+      editForm.addEventListener('click', e => e.stopPropagation());
+      editForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        renameHabit(habit.id, input.value);
+      });
+      li.appendChild(editForm);
+      setTimeout(() => input.focus(), 0);
+      return li;
+    }
+
+    const left = document.createElement('div');
+    left.className = 'habit-left';
+    left.innerHTML = `
+      <span class="habit-check" aria-hidden="true">${done ? '✓' : ''}</span>
+      <span class="habit-name">${escapeHtml(habit.name)}</span>
+    `;
+
+    const right = document.createElement('div');
+    right.className = 'habit-actions';
+
+    const matrixChip = document.createElement('button');
+    matrixChip.type = 'button';
+    matrixChip.className = `habit-matrix-chip ${isLinked ? 'active' : ''}`;
+    matrixChip.style.setProperty('--chip-bg', cardTheme.bg);
+    matrixChip.style.setProperty('--chip-fg', cardTheme.fg);
+    matrixChip.title = 'Link bottom colored overview to this habit';
+    matrixChip.innerHTML = `<span class="chip-dot"></span><span>${stats.doneCount}d·${stats.missedCount}m</span>`;
+    matrixChip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      linkedHabitId = habit.id;
+      Matrix.triggerRipple();
+      renderAll();
+    });
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'habit-edit-btn';
+    editBtn.title = `Edit ${habit.name}`;
+    editBtn.setAttribute('aria-label', `Edit ${habit.name}`);
+    editBtn.textContent = '✎';
+    editBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      editingHabitId = habit.id;
+      renderTopColumns();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'habit-del-btn';
+    delBtn.title = `Remove ${habit.name}`;
+    delBtn.setAttribute('aria-label', `Remove ${habit.name}`);
+    delBtn.textContent = '✕';
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeHabit(habit.id);
+    });
+
+    right.appendChild(matrixChip);
+    right.appendChild(editBtn);
+    right.appendChild(delBtn);
+    li.appendChild(left);
+    li.appendChild(right);
+    li.addEventListener('click', () => {
+      linkedHabitId = habit.id;
+      toggleHabit(selectedKey, habit.id);
+    });
+
+    return li;
+  }
+
+  function renderTopColumns() {
+    const dayObj = yearDays.find(d => d.key === selectedKey) || yearDays[0];
+    const isToday = dayObj.key === todayKey;
+    const wk = String(dayObj.isoWeek).padStart(2, '0');
+    selectedDateMetaEl.textContent = `WEEK ${wk} · ${dayObj.weekdayShort.toUpperCase()}${isToday ? ' · TODAY' : ''}`;
+    selectedDateTitleEl.textContent = `${dayObj.monthName} ${dayObj.day}, ${dayObj.year}`;
+
+    const dayLogs = state.logs[dayObj.key] || [];
+    const validIds = new Set(state.habits.map(h => h.id));
+    const doneCount = dayLogs.filter(id => validIds.has(id)).length;
+    dayProgressBadgeEl.textContent = `${doneCount} / ${state.habits.length} done`;
+
+    const visibleCategories = Cal.CATEGORIES.filter((cat) => {
+      if (activeTab === 'all') return true;
+      return cat.tab === activeTab;
+    });
+
+    habitGroupsEl.innerHTML = '';
+    habitGroupsEl.className = `habit-columns cols-${activeTab}`;
+
+    visibleCategories.forEach((cat) => {
+      const habits = state.habits.filter(h => h.category === cat.id);
+      const catDone = habits.filter(h => dayLogs.includes(h.id)).length;
+
+      const col = document.createElement('section');
+      col.className = 'habit-column';
+
+      const head = document.createElement('div');
+      head.className = 'habit-group-head';
+      head.innerHTML = `
+        <span class="habit-group-title"><span class="swatch" style="background:${cat.color}"></span> ${escapeHtml(cat.label)}</span>
+        <span class="habit-group-count">${catDone} / ${habits.length}</span>
+      `;
+      col.appendChild(head);
+
+      const ul = document.createElement('ul');
+      ul.className = `habit-list ${cat.id === 'nonneg' && activeTab === 'nonneg' ? 'nonneg-two-col' : ''}`;
+
+      if (habits.length === 0) {
+        const empty = document.createElement('li');
+        empty.style.fontSize = '12.5px';
+        empty.style.color = 'var(--ink-soft)';
+        empty.style.padding = '8px 4px';
+        empty.textContent = `No habits in ${cat.label} yet.`;
+        ul.appendChild(empty);
+      } else {
+        habits.forEach((habit) => {
+          const globalIdx = state.habits.findIndex(h => h.id === habit.id);
+          ul.appendChild(buildHabitListItem(habit, Math.max(0, globalIdx), dayLogs));
+        });
+      }
+
+      col.appendChild(ul);
+      habitGroupsEl.appendChild(col);
+    });
+
+    dayNoteInput.value = state.notes[dayObj.key] || '';
+  }
+
+  function renderVisualBottom() {
+    const dayLogs = state.logs[selectedKey] || [];
+    const enriched = state.habits.map((habit, idx) => {
+      const stats = Cal.computeHabitStats(state, habit.id, todayKey, yearDays);
+      const status = classifyConsistency(stats);
+      return { habit, idx, stats, status };
+    });
+
+    const consistentTotal = enriched.filter(e => e.status.key === 'consistent').length;
+    const needsWorkTotal = enriched.filter(e => e.status.key === 'needs_work').length;
+    consistentCountPillEl.textContent = `${consistentTotal} consistent`;
+    needsWorkCountPillEl.textContent = `${needsWorkTotal} needs work`;
+
+    // Visual filter pills
+    const filterOptions = [
+      { id: 'all', label: `All (${enriched.length})` },
+      { id: 'consistent', label: `Consistent (${consistentTotal})` },
+      { id: 'needs_work', label: `Needs work (${needsWorkTotal})` },
+      ...Cal.CATEGORIES.map(c => ({ id: `cat:${c.id}`, label: c.label })),
     ];
 
-    groupOptions.forEach((opt) => {
+    visualFilterPillsEl.innerHTML = '';
+    filterOptions.forEach((opt) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `filter-pill ${filterHabitId === opt.id ? 'active' : ''}`;
-      if (opt.color) {
-        btn.innerHTML = `<span class="swatch" style="background:${opt.color}"></span><span>${escapeHtml(opt.label)}</span>`;
-      } else {
-        btn.textContent = opt.label;
-      }
-      btn.addEventListener('click', () => linkHabit(opt.id));
-      filterPillsEl.appendChild(btn);
-    });
-
-    habitSelectFocusEl.innerHTML = '<option value="">Choose a single habit…</option>';
-    Cal.CATEGORIES.forEach((cat) => {
-      const items = state.habits.filter(h => h.category === cat.id);
-      if (!items.length) return;
-      const grp = document.createElement('optgroup');
-      grp.label = cat.label;
-      items.forEach((h) => {
-        const option = document.createElement('option');
-        option.value = h.id;
-        option.textContent = h.name;
-        if (filterHabitId === h.id) option.selected = true;
-        grp.appendChild(option);
+      btn.className = `filter-pill ${visualFilter === opt.id ? 'active' : ''}`;
+      btn.textContent = opt.label;
+      btn.addEventListener('click', () => {
+        visualFilter = opt.id;
+        renderVisualBottom();
       });
-      habitSelectFocusEl.appendChild(grp);
+      visualFilterPillsEl.appendChild(btn);
     });
-  }
 
-  function renderMatrixCardsView(dayLogs) {
-    const grid = document.createElement('div');
-    grid.className = 'habit-matrix-grid';
+    // Overview 4 animated widgets linked to focused habit
+    const focused = state.habits.find(h => h.id === linkedHabitId) || state.habits[0];
+    let todayRatio = 0;
+    let streak = 0;
+    let yearRatio = 0;
 
-    state.habits.forEach((habit, idx) => {
+    if (focused) {
+      const fStats = Cal.computeHabitStats(state, focused.id, todayKey, yearDays);
+      const fIdx = state.habits.findIndex(h => h.id === focused.id);
+      const fTheme = Cal.getCardTheme(focused, Math.max(0, fIdx));
+      statTodayLabelEl.textContent = focused.name;
+      statTodayEl.textContent = `${fStats.doneCount} done · ${fStats.missedCount} miss`;
+      todayRatio = fStats.rate / 100;
+      streak = fStats.streak;
+      yearRatio = yearDays.length > 0 ? fStats.doneCount / yearDays.length : 0;
+
+      const wToday = document.querySelector('.w-today');
+      if (wToday) {
+        wToday.style.setProperty('--linked-bg', fTheme.bg);
+        wToday.style.setProperty('--linked-fg', fTheme.fg);
+        wToday.style.setProperty('--linked-dot-on', fTheme.dotOn);
+        wToday.style.setProperty('--linked-dot-dim', fTheme.dotFuture);
+      }
+    }
+
+    statStreakEl.textContent = `${streak}d`;
+    statYearEl.textContent = `${Math.round(yearRatio * 100)}%`;
+
+    const dayObj = yearDays.find(d => d.key === selectedKey) || yearDays[0];
+    statMoonLabelEl.textContent = dayObj.moon.name;
+    statMoonDateEl.textContent = `${dayObj.monthShort} ${dayObj.day}`;
+
+    Matrix.updateMetrics({
+      todayRatio,
+      streak,
+      yearRatio,
+      moonPhase: dayObj.moon.phase,
+    });
+
+    // Filter cards for bottom colorful grid
+    const filteredCards = enriched.filter((item) => {
+      if (visualFilter === 'all') return true;
+      if (visualFilter === 'consistent') return item.status.key === 'consistent';
+      if (visualFilter === 'needs_work') return item.status.key === 'needs_work';
+      if (visualFilter.startsWith('cat:')) return item.habit.category === visualFilter.slice(4);
+      return true;
+    });
+
+    bottomMatrixGridEl.innerHTML = '';
+    if (filteredCards.length === 0) {
+      const msg = document.createElement('p');
+      msg.style.fontSize = '13px';
+      msg.style.color = 'var(--ink-soft)';
+      msg.textContent = 'No habits match this filter yet.';
+      bottomMatrixGridEl.appendChild(msg);
+      return;
+    }
+
+    filteredCards.forEach(({ habit, idx, stats, status }) => {
       const cardTheme = Cal.getCardTheme(habit, idx);
-      const stats = Cal.computeHabitStats(state, habit.id, todayKey, yearDays);
       const isDoneSelectedDay = dayLogs.includes(habit.id);
-      const isLinked = filterHabitId === habit.id;
+      const isLinked = linkedHabitId === habit.id;
 
       const card = document.createElement('article');
       card.className = `habit-dot-card ${isLinked ? 'is-linked' : ''}`;
@@ -164,12 +377,12 @@
 
       card.innerHTML = `
         <div class="hdc-head">
-          <span class="hdc-cat">${escapeHtml(catLabel)}</span>
+          <span class="hdc-cat">${escapeHtml(catLabel)} · ${escapeHtml(status.label)}</span>
           <button type="button" class="hdc-check-btn ${isDoneSelectedDay ? 'is-done' : ''}" title="Toggle for selected day">
             ${isDoneSelectedDay ? '✓ Done' : 'Mark'}
           </button>
         </div>
-        <canvas class="hdc-canvas" width="210" height="56" aria-hidden="true"></canvas>
+        <canvas class="hdc-canvas" width="210" height="52" aria-hidden="true"></canvas>
         <div class="hdc-body">
           <strong class="hdc-title">${escapeHtml(habit.name)}</strong>
           <div class="hdc-stats">
@@ -182,253 +395,20 @@
       const toggleBtn = card.querySelector('.hdc-check-btn');
       toggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        linkedHabitId = habit.id;
         toggleHabit(selectedKey, habit.id);
       });
 
-      card.addEventListener('click', () => linkHabit(habit.id));
-      grid.appendChild(card);
+      card.addEventListener('click', () => {
+        linkedHabitId = habit.id;
+        Matrix.triggerRipple();
+        renderAll();
+      });
+
+      bottomMatrixGridEl.appendChild(card);
 
       const canvas = card.querySelector('.hdc-canvas');
       requestAnimationFrame(() => Matrix.drawHabitCardCanvas(canvas, stats.slots, canvasColors));
-    });
-
-    habitGroupsEl.appendChild(grid);
-  }
-
-  function renderSelectedDayCard() {
-    const dayObj = yearDays.find(d => d.key === selectedKey) || yearDays[0];
-    const isToday = dayObj.key === todayKey;
-    const wk = String(dayObj.isoWeek).padStart(2, '0');
-    selectedDateMetaEl.textContent = `WEEK ${wk} · ${dayObj.weekdayShort.toUpperCase()}${isToday ? ' · TODAY' : ''}`;
-    selectedDateTitleEl.textContent = `${dayObj.monthName} ${dayObj.day}, ${dayObj.year}`;
-
-    const dayLogs = state.logs[dayObj.key] || [];
-    const validIds = new Set(state.habits.map(h => h.id));
-    const doneCount = dayLogs.filter(id => validIds.has(id)).length;
-    dayProgressBadgeEl.textContent = `${doneCount} / ${state.habits.length} done`;
-
-    habitGroupsEl.innerHTML = '';
-
-    if (activeTab === 'matrix') {
-      renderMatrixCardsView(dayLogs);
-      dayNoteInput.value = state.notes[dayObj.key] || '';
-      return;
-    }
-
-    const visibleCategories = Cal.CATEGORIES.filter((cat) => {
-      if (activeTab === 'all') return true;
-      return cat.tab === activeTab;
-    });
-
-    visibleCategories.forEach((cat) => {
-      const habits = state.habits.filter(h => h.category === cat.id);
-      const catDone = habits.filter(h => dayLogs.includes(h.id)).length;
-
-      const section = document.createElement('div');
-      section.className = 'habit-group';
-
-      const head = document.createElement('div');
-      head.className = 'habit-group-head';
-      head.innerHTML = `
-        <span class="habit-group-title">${escapeHtml(cat.label)}</span>
-        <span class="habit-group-count">${catDone} / ${habits.length}</span>
-      `;
-      section.appendChild(head);
-
-      const ul = document.createElement('ul');
-      ul.className = 'habit-list';
-
-      if (habits.length === 0) {
-        const empty = document.createElement('li');
-        empty.style.fontSize = '12.5px';
-        empty.style.color = 'var(--ink-soft)';
-        empty.style.padding = '6px 4px';
-        empty.textContent = `No habits in ${cat.label} yet — add one below.`;
-        ul.appendChild(empty);
-      } else {
-        habits.forEach((habit, idx) => {
-          const done = dayLogs.includes(habit.id);
-          const stats = Cal.computeHabitStats(state, habit.id, todayKey, yearDays);
-          const cardTheme = Cal.getCardTheme(habit, idx);
-          const isLinked = filterHabitId === habit.id;
-
-          const li = document.createElement('li');
-          li.className = `habit-item ${done ? 'is-done' : ''} ${isLinked ? 'is-linked-row' : ''}`;
-
-          if (editingHabitId === habit.id) {
-            const editForm = document.createElement('form');
-            editForm.className = 'habit-left';
-            editForm.style.gap = '6px';
-
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.maxLength = 80;
-            input.value = habit.name;
-            input.style.flex = '1';
-            input.style.padding = '5px 8px';
-            input.style.borderRadius = '8px';
-            input.style.border = '1px solid currentColor';
-            input.style.background = 'var(--paper)';
-            input.style.color = 'var(--ink)';
-            input.style.fontSize = '13px';
-
-            const saveBtn = document.createElement('button');
-            saveBtn.type = 'submit';
-            saveBtn.className = 'add-btn';
-            saveBtn.style.padding = '5px 10px';
-            saveBtn.textContent = 'Save';
-
-            editForm.appendChild(input);
-            editForm.appendChild(saveBtn);
-            editForm.addEventListener('click', e => e.stopPropagation());
-            editForm.addEventListener('submit', (e) => {
-              e.preventDefault();
-              renameHabit(habit.id, input.value);
-            });
-            li.appendChild(editForm);
-            setTimeout(() => input.focus(), 0);
-          } else {
-            const left = document.createElement('div');
-            left.className = 'habit-left';
-            left.innerHTML = `
-              <span class="habit-check" aria-hidden="true">${done ? '✓' : ''}</span>
-              <span class="habit-name">${escapeHtml(habit.name)}</span>
-            `;
-
-            const right = document.createElement('div');
-            right.className = 'habit-actions';
-
-            // Colored dot-matrix link pill on every habit showing Done vs Missed
-            const matrixChip = document.createElement('button');
-            matrixChip.type = 'button';
-            matrixChip.className = `habit-matrix-chip ${isLinked ? 'active' : ''}`;
-            matrixChip.style.setProperty('--chip-bg', cardTheme.bg);
-            matrixChip.style.setProperty('--chip-fg', cardTheme.fg);
-            matrixChip.title = 'Link colored dot-matrix widgets to this habit';
-            matrixChip.innerHTML = `<span class="chip-dot"></span><span>${stats.doneCount}d · ${stats.missedCount}m</span>`;
-            matrixChip.addEventListener('click', (e) => {
-              e.stopPropagation();
-              linkHabit(habit.id);
-            });
-
-            const editBtn = document.createElement('button');
-            editBtn.type = 'button';
-            editBtn.className = 'habit-edit-btn';
-            editBtn.title = `Edit ${habit.name}`;
-            editBtn.setAttribute('aria-label', `Edit ${habit.name}`);
-            editBtn.textContent = '✎';
-            editBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              editingHabitId = habit.id;
-              renderSelectedDayCard();
-            });
-
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'habit-del-btn';
-            delBtn.title = `Remove ${habit.name}`;
-            delBtn.setAttribute('aria-label', `Remove ${habit.name}`);
-            delBtn.textContent = '✕';
-            delBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              removeHabit(habit.id);
-            });
-
-            right.appendChild(matrixChip);
-            right.appendChild(editBtn);
-            right.appendChild(delBtn);
-            li.appendChild(left);
-            li.appendChild(right);
-            li.addEventListener('click', () => {
-              filterHabitId = habit.id;
-              toggleHabit(dayObj.key, habit.id);
-            });
-          }
-
-          ul.appendChild(li);
-        });
-      }
-
-      section.appendChild(ul);
-      habitGroupsEl.appendChild(section);
-    });
-
-    dayNoteInput.value = state.notes[dayObj.key] || '';
-  }
-
-  function renderMetrics() {
-    const scopedHabits = Cal.filterHabitsByScope(state.habits, filterHabitId);
-    const scopedIds = new Set(scopedHabits.map(h => h.id));
-    const singleHabit = scopedHabits.length === 1 && filterHabitId !== 'all' && !filterHabitId.startsWith('cat:')
-      ? scopedHabits[0]
-      : null;
-
-    let todayRatio = 0;
-    let yearRatio = 0;
-    let streak = 0;
-
-    if (singleHabit) {
-      const stats = Cal.computeHabitStats(state, singleHabit.id, todayKey, yearDays);
-      linkedHabitTitleEl.textContent = singleHabit.name;
-      linkedHabitCountsEl.textContent = `${stats.doneCount} done · ${stats.missedCount} missed`;
-      statTodayLabelEl.textContent = 'Done vs missed';
-      statTodayEl.textContent = `${stats.doneCount} / ${stats.doneCount + stats.missedCount}`;
-      todayRatio = stats.rate / 100;
-      streak = stats.streak;
-      yearRatio = yearDays.length > 0 ? stats.doneCount / yearDays.length : 0;
-
-      // Apply this habit's signature Studio color to Card 1 when in Studio mode
-      const hIdx = state.habits.findIndex(h => h.id === singleHabit.id);
-      const cardTheme = Cal.getCardTheme(singleHabit, Math.max(0, hIdx));
-      const wToday = document.querySelector('.w-today');
-      if (wToday) {
-        wToday.style.setProperty('--linked-bg', cardTheme.bg);
-        wToday.style.setProperty('--linked-fg', cardTheme.fg);
-        wToday.style.setProperty('--linked-dot-on', cardTheme.dotOn);
-        wToday.style.setProperty('--linked-dot-dim', cardTheme.dotFuture);
-      }
-    } else {
-      const catLabel = filterHabitId.startsWith('cat:')
-        ? (Cal.CATEGORIES.find(c => c.id === filterHabitId.slice(4)) || {}).label || 'Category'
-        : 'All habits';
-
-      let totalDone = 0;
-      let totalMissed = 0;
-      scopedHabits.forEach((h) => {
-        const st = Cal.computeHabitStats(state, h.id, todayKey, yearDays);
-        totalDone += st.doneCount;
-        totalMissed += st.missedCount;
-      });
-
-      linkedHabitTitleEl.textContent = catLabel;
-      linkedHabitCountsEl.textContent = `${totalDone} done · ${totalMissed} missed`;
-      statTodayLabelEl.textContent = 'Today pulse';
-
-      const selLogs = (state.logs[selectedKey] || []).filter(id => scopedIds.has(id));
-      todayRatio = scopedHabits.length > 0 ? selLogs.length / scopedHabits.length : 0;
-      statTodayEl.textContent = `${Math.round(todayRatio * 100)}%`;
-
-      streak = Cal.computeStreak(state, todayKey, filterHabitId);
-      let loggedDays = 0;
-      yearDays.forEach((d) => {
-        const logs = (state.logs[d.key] || []).filter(id => scopedIds.has(id));
-        if (logs.length > 0) loggedDays++;
-      });
-      yearRatio = yearDays.length > 0 ? loggedDays / yearDays.length : 0;
-    }
-
-    statStreakEl.textContent = `${streak}d`;
-    statYearEl.textContent = `${Math.round(yearRatio * 100)}%`;
-
-    const dayObj = yearDays.find(d => d.key === selectedKey) || yearDays[0];
-    statMoonLabelEl.textContent = dayObj.moon.name;
-    statMoonDateEl.textContent = `${dayObj.monthShort} ${dayObj.day}`;
-
-    Matrix.updateMetrics({
-      todayRatio,
-      streak,
-      yearRatio,
-      moonPhase: dayObj.moon.phase,
     });
   }
 
@@ -459,7 +439,7 @@
       cardTheme: theme.id,
     };
     state.habits.push(newHabit);
-    filterHabitId = newHabit.id;
+    linkedHabitId = newHabit.id;
     persistAndSync();
     Matrix.triggerRipple();
     renderAll();
@@ -478,16 +458,15 @@
 
   function removeHabit(habitId) {
     state.habits = state.habits.filter(h => h.id !== habitId);
-    if (filterHabitId === habitId) filterHabitId = state.habits[0] ? state.habits[0].id : 'all';
+    if (linkedHabitId === habitId) linkedHabitId = state.habits[0] ? state.habits[0].id : 'all';
     if (editingHabitId === habitId) editingHabitId = null;
     persistAndSync();
     renderAll();
   }
 
   function renderAll() {
-    renderFilterControls();
-    renderSelectedDayCard();
-    renderMetrics();
+    renderTopColumns();
+    renderVisualBottom();
   }
 
   // Events
@@ -504,12 +483,8 @@
         newHabitCategoryEl.value = 'morning';
       }
       editingHabitId = null;
-      renderSelectedDayCard();
+      renderTopColumns();
     });
-  });
-
-  habitSelectFocusEl.addEventListener('change', () => {
-    linkHabit(habitSelectFocusEl.value || 'all');
   });
 
   prevDayBtn.addEventListener('click', () => shiftSelectedDay(-1));
@@ -591,8 +566,8 @@
       onCloudState: (cloudState) => {
         state = Cal.normalizeState(cloudState);
         Cal.saveState(state);
-        if (!state.habits.some(h => h.id === filterHabitId)) {
-          filterHabitId = state.habits[0] ? state.habits[0].id : 'all';
+        if (!state.habits.some(h => h.id === linkedHabitId)) {
+          linkedHabitId = state.habits[0] ? state.habits[0].id : 'all';
         }
         document.body.setAttribute('data-theme', state.theme || 'studio');
         themeEditorialBtn.classList.toggle('active', state.theme === 'editorial');

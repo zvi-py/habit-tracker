@@ -36,8 +36,8 @@ window.OrbitCalendar = (() => {
 
   const CATEGORIES = [
     { id: 'morning', label: 'Morning', tab: 'routine', color: '#C85A32' },
-    { id: 'day', label: 'During the Day', tab: 'routine', color: '#2F5D62' },
-    { id: 'night', label: 'Night', tab: 'routine', color: '#6E5A7D' },
+    { id: 'day', label: 'Afternoon', tab: 'routine', color: '#2F5D62' },
+    { id: 'night', label: 'Evening / Night', tab: 'routine', color: '#6E5A7D' },
     { id: 'nonneg', label: 'Daily Non-Negotiables', tab: 'nonneg', color: '#171715' },
   ];
 

@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body data-theme="studio" data-view="tracking">
   <div class="paper-grain" aria-hidden="true"></div>
@@ -54,71 +54,76 @@
     </div>
   </header>
 
-  <!-- Habits Listed Immediately at the Top -->
-  <main class="tracking-view" aria-label="Daily habit tracking">
-    <div class="tracking-layout">
-      <div class="tracking-main-col">
-        <section class="day-card day-card-top">
-          <div class="habits-top-bar">
-            <div id="habitTabs" class="habit-tabs" role="tablist" aria-label="Habit sections">
-              <button type="button" class="habit-tab active" data-tab="routine" role="tab" aria-selected="true">Daily Routine</button>
-              <button type="button" class="habit-tab" data-tab="nonneg" role="tab" aria-selected="false">Non-Negotiables</button>
-              <button type="button" class="habit-tab" data-tab="matrix" role="tab" aria-selected="false">Matrix Cards</button>
-              <button type="button" class="habit-tab" data-tab="all" role="tab" aria-selected="false">All</button>
-            </div>
-            <span id="dayProgressBadge" class="progress-badge">0 / 39 done</span>
-          </div>
-
-          <div id="habitGroupsContainer" class="habit-groups" aria-label="Habits for selected date"></div>
-
-          <form id="addHabitForm" class="add-habit-form">
-            <input
-              id="newHabitInput"
-              type="text"
-              maxlength="80"
-              placeholder="+ Add a habit..."
-              autocomplete="off"
-            />
-            <select id="newHabitCategory" class="cat-select" aria-label="Habit category">
-              <option value="morning">Morning</option>
-              <option value="day">During the Day</option>
-              <option value="night">Night</option>
-              <option value="nonneg">Non-Negotiables</option>
-            </select>
-            <button type="submit" class="add-btn">Add</button>
-          </form>
-
-          <div class="note-row">
-            <input
-              id="dayNoteInput"
-              type="text"
-              maxlength="80"
-              placeholder="Optional milestone or note for this day..."
-              autocomplete="off"
-            />
-          </div>
-        </section>
+  <main class="tracking-view tracking-vertical" aria-label="Daily habit tracking">
+    <!-- TOP SECTION: SIDE-BY-SIDE HABIT COLUMNS (Morning | Afternoon | Night) -->
+    <section class="day-card day-card-columns">
+      <div class="habits-top-bar">
+        <div id="habitTabs" class="habit-tabs" role="tablist" aria-label="Habit sections">
+          <button type="button" class="habit-tab active" data-tab="routine" role="tab" aria-selected="true">Daily Routine</button>
+          <button type="button" class="habit-tab" data-tab="nonneg" role="tab" aria-selected="false">Non-Negotiables</button>
+          <button type="button" class="habit-tab" data-tab="all" role="tab" aria-selected="false">All Habits</button>
+        </div>
+        <span id="dayProgressBadge" class="progress-badge">0 / 39 done</span>
       </div>
 
-      <!-- Linked Colored Dot-Matrix Panel -->
-      <aside class="tracking-side-col" aria-label="Habit metrics">
-        <div class="linked-habit-banner">
-          <span class="meta-mono">LINKED WIDGET</span>
-          <strong id="linkedHabitTitle" class="linked-habit-name">All habits</strong>
-          <span id="linkedHabitCounts" class="linked-habit-counts">0 done · 0 missed</span>
-        </div>
+      <div id="habitGroupsContainer" class="habit-columns" aria-label="Habits organized by time of day"></div>
 
-        <section class="widgets-grid">
+      <div class="card-bottom-inputs">
+        <form id="addHabitForm" class="add-habit-form">
+          <input
+            id="newHabitInput"
+            type="text"
+            maxlength="80"
+            placeholder="+ Add a habit..."
+            autocomplete="off"
+          />
+          <select id="newHabitCategory" class="cat-select" aria-label="Habit category">
+            <option value="morning">Morning</option>
+            <option value="day">Afternoon / Day</option>
+            <option value="night">Night</option>
+            <option value="nonneg">Non-Negotiables</option>
+          </select>
+          <button type="submit" class="add-btn">Add</button>
+        </form>
+
+        <div class="note-row">
+          <input
+            id="dayNoteInput"
+            type="text"
+            maxlength="80"
+            placeholder="Optional milestone or note for this day..."
+            autocomplete="off"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM SECTION: COLORFUL VISUAL CONSISTENCY REPRESENTATION -->
+    <section class="visual-section" aria-label="Colorful visual habit consistency">
+      <div class="visual-section-head">
+        <div>
+          <span class="meta-mono">VISUAL CONSISTENCY MATRIX</span>
+          <h2 class="visual-title">Consistent vs. Needs Work</h2>
+        </div>
+        <div id="visualSummaryPills" class="visual-summary-pills">
+          <span id="consistentCountPill" class="summary-chip is-good">0 consistent</span>
+          <span id="needsWorkCountPill" class="summary-chip is-warn">0 needs work</span>
+        </div>
+      </div>
+
+      <!-- 4 Animated Overview Widgets (Linked to selected habit) -->
+      <div class="visual-overview-row">
+        <div class="widgets-grid widgets-grid-4">
           <article class="dm-widget w-today" data-widget="today">
-            <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+            <canvas class="dm-canvas" width="168" height="72" aria-hidden="true"></canvas>
             <div class="dm-meta">
-              <span id="statTodayLabel" class="dm-label">Done vs missed</span>
-              <strong id="statTodayValue" class="dm-value">0%</strong>
+              <span id="statTodayLabel" class="dm-label">Linked habit</span>
+              <strong id="statTodayValue" class="dm-value">0 / 0</strong>
             </div>
           </article>
 
           <article class="dm-widget w-streak" data-widget="streak">
-            <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+            <canvas class="dm-canvas" width="168" height="72" aria-hidden="true"></canvas>
             <div class="dm-meta">
               <span class="dm-label">Active streak</span>
               <strong id="statStreakValue" class="dm-value">0d</strong>
@@ -126,7 +131,7 @@
           </article>
 
           <article class="dm-widget w-year" data-widget="year">
-            <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+            <canvas class="dm-canvas" width="168" height="72" aria-hidden="true"></canvas>
             <div class="dm-meta">
               <span class="dm-label">Year logged</span>
               <strong id="statYearValue" class="dm-value">0%</strong>
@@ -134,23 +139,23 @@
           </article>
 
           <article class="dm-widget w-moon" data-widget="moon">
-            <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+            <canvas class="dm-canvas" width="168" height="72" aria-hidden="true"></canvas>
             <div class="dm-meta">
               <span id="statMoonLabel" class="dm-label">Lunar phase</span>
               <strong id="statMoonDate" class="dm-value">Jan 1</strong>
             </div>
           </article>
-        </section>
-
-        <div class="side-focus-card">
-          <span class="filter-label">Link colored widgets to a habit</span>
-          <div id="habitFilterPills" class="filter-pills"></div>
-          <select id="habitSelectFocus" class="focus-select" aria-label="Link widgets to a single habit">
-            <option value="">Choose a single habit…</option>
-          </select>
         </div>
-      </aside>
-    </div>
+      </div>
+
+      <!-- Filter Pills for the Bottom Colorful Cards -->
+      <div class="visual-filter-bar">
+        <div id="visualFilterPills" class="filter-pills"></div>
+      </div>
+
+      <!-- Colorful Dot-Matrix Card for EVERY Habit -->
+      <div id="bottomMatrixGrid" class="habit-matrix-grid habit-matrix-grid-wide"></div>
+    </section>
   </main>
 
   <!-- Cloud Account Sync Dialog -->
@@ -194,9 +199,9 @@
     </div>
   </dialog>
 
-  <script src="calendar-math.js?v=7"></script>
-  <script src="sync.js?v=7"></script>
-  <script src="dotmatrix.js?v=7"></script>
-  <script src="track.js?v=7"></script>
+  <script src="calendar-math.js?v=8"></script>
+  <script src="sync.js?v=8"></script>
+  <script src="dotmatrix.js?v=8"></script>
+  <script src="track.js?v=8"></script>
 </body>
 </html>
