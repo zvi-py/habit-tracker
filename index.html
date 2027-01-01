@@ -154,21 +154,34 @@
           </div>
 
           <div class="day-subbar">
-            <span id="dayProgressBadge" class="progress-badge">0 / 4 completed</span>
+            <span id="dayProgressBadge" class="progress-badge">0 / 39 completed</span>
             <button id="openYearFromDayBtn" class="text-link-btn">View on year wheel ↗</button>
           </div>
 
-          <ul id="habitCheckList" class="habit-list" aria-label="Habits for selected date"></ul>
+          <!-- Routine / Non-Negotiables Tabs -->
+          <div id="habitTabs" class="habit-tabs" role="tablist" aria-label="Habit sections">
+            <button type="button" class="habit-tab active" data-tab="routine" role="tab" aria-selected="true">Daily Routine</button>
+            <button type="button" class="habit-tab" data-tab="nonneg" role="tab" aria-selected="false">Non-Negotiables</button>
+            <button type="button" class="habit-tab" data-tab="all" role="tab" aria-selected="false">All</button>
+          </div>
 
-          <!-- Quick Add Habit -->
+          <div id="habitGroupsContainer" class="habit-groups" aria-label="Habits for selected date"></div>
+
+          <!-- Quick Add Habit (fully editable / non-hardcoded) -->
           <form id="addHabitForm" class="add-habit-form">
             <input
               id="newHabitInput"
               type="text"
-              maxlength="36"
-              placeholder="+ Add a simple habit..."
+              maxlength="80"
+              placeholder="+ Add a habit..."
               autocomplete="off"
             />
+            <select id="newHabitCategory" class="cat-select" aria-label="Habit category">
+              <option value="morning">Morning</option>
+              <option value="day">During the Day</option>
+              <option value="night">Night</option>
+              <option value="nonneg">Non-Negotiables</option>
+            </select>
             <button type="submit" class="add-btn">Add</button>
           </form>
 
@@ -186,8 +199,11 @@
 
         <!-- Habit Filter Pills (applied to the year wheel too) -->
         <div class="wheel-filter-bar">
-          <span class="filter-label">Habit focus:</span>
+          <span class="filter-label">Wheel focus:</span>
           <div id="habitFilterPills" class="filter-pills"></div>
+          <select id="habitSelectFocus" class="focus-select" aria-label="Filter wheel by single habit">
+            <option value="">Single habit…</option>
+          </select>
         </div>
       </div>
 

@@ -298,9 +298,11 @@ window.OrbitWheel = (() => {
     const numsGroup = el('g', { class: 'ring-day-nums' });
     const celestialGroup = el('g', { class: 'ring-celestial' });
 
-    const totalHabits = state.habits.length;
-    const activeHabit = filterHabitId !== 'all'
-      ? state.habits.find(h => h.id === filterHabitId)
+    const scopedHabits = window.OrbitCalendar.filterHabitsByScope(state.habits, filterHabitId);
+    const totalHabits = scopedHabits.length;
+    const scopedIds = new Set(scopedHabits.map(h => h.id));
+    const singleHabit = scopedHabits.length === 1 && filterHabitId !== 'all' && !filterHabitId.startsWith('cat:')
+      ? scopedHabits[0]
       : null;
 
     let lastIsoWeek = null;
@@ -317,10 +319,9 @@ window.OrbitWheel = (() => {
       const isToday = d.key === todayKey;
 
       const dayLogs = state.logs[d.key] || [];
-      const validIds = new Set(state.habits.map(h => h.id));
-      const completedCount = dayLogs.filter(id => validIds.has(id)).length;
+      const completedCount = dayLogs.filter(id => scopedIds.has(id)).length;
       const ratio = totalHabits > 0 ? completedCount / totalHabits : 0;
-      const singleDone = activeHabit ? dayLogs.includes(activeHabit.id) : false;
+      const singleDone = singleHabit ? dayLogs.includes(singleHabit.id) : false;
 
       // Base day cell: passed days colored out in crisp black ink
       const baseClass = [
@@ -343,11 +344,11 @@ window.OrbitWheel = (() => {
       daysGroup.appendChild(wedge);
 
       // Habit fill indicator inside the radial wedge (visible over both black passed days & paper days)
-      if (activeHabit) {
+      if (singleHabit) {
         if (singleDone) {
           const fillPath = el('path', {
             d: ringSectorPath(R_DAY_IN + 4, R_DAY_OUT - 4, a0 + 0.08, a1 - 0.08),
-            fill: activeHabit.color === '#171715' && isPassed ? '#C85A32' : activeHabit.color,
+            fill: singleHabit.color === '#171715' && isPassed ? '#C85A32' : singleHabit.color,
             'fill-opacity': '0.92',
             class: 'day-habit-fill',
           });
