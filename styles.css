@@ -731,10 +731,30 @@ body[data-view="tracking"] .view-landing-only { display: none !important; }
 .tracking-view {
   position: relative;
   z-index: 5;
-  max-width: 1060px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 24px 24px 40px;
+  padding: 16px 24px 40px;
   animation: fadeSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-link-btn,
+.back-brand-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.day-header-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.track-date-title {
+  margin: 1px 0 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.05;
 }
 
 @keyframes fadeSlideIn {
@@ -744,23 +764,48 @@ body[data-view="tracking"] .view-landing-only { display: none !important; }
 
 .tracking-layout {
   display: grid;
-  grid-template-columns: minmax(320px, 1.1fr) minmax(300px, 0.9fr);
-  gap: 24px;
+  grid-template-columns: minmax(320px, 1.18fr) minmax(300px, 0.82fr);
+  gap: 22px;
   align-items: start;
 }
 
-.tracking-main-col {
+.tracking-main-col,
+.tracking-side-col {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+
+.tracking-side-col {
+  position: sticky;
+  top: 16px;
 }
 
 .day-card {
   background: var(--paper-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  padding: 22px 24px;
+  padding: 18px 20px;
   box-shadow: 0 12px 30px rgba(23, 23, 21, 0.04);
+}
+
+.habits-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.side-focus-card {
+  background: var(--paper-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .day-card-head {
@@ -831,7 +876,6 @@ body[data-view="tracking"] .view-landing-only { display: none !important; }
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 3px;
-  margin-bottom: 14px;
 }
 
 .habit-tab {
@@ -856,9 +900,6 @@ body[data-view="tracking"] .view-landing-only { display: none !important; }
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-height: 52vh;
-  overflow-y: auto;
-  padding-right: 4px;
 }
 
 .habit-group-head {
@@ -1296,6 +1337,10 @@ body[data-theme="studio"] .w-moon {
 
   .tracking-layout {
     grid-template-columns: 1fr;
+  }
+
+  .tracking-side-col {
+    position: static;
   }
 }
 

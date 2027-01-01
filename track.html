@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Habit Tracker — Daily Habits</title>
+  <meta name="description" content="Daily Routine and Daily Non-Negotiables habit tracker." />
+  <meta name="theme-color" content="#F4F1EA" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Habit Tracker" />
+
+  <link rel="icon" type="image/x-icon" href="assets/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="editorial" data-view="tracking">
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- Compact Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <a href="index.html" class="back-brand-link" title="Back to whole-year calendar">
+        <img class="brand-mark-img" src="assets/icon.jpg" alt="Habit Tracker icon" width="32" height="32" />
+      </a>
+      <div class="day-header-info">
+        <span id="selectedDateMeta" class="meta-mono">WEEK 01 · FRI · TODAY</span>
+        <h1 id="selectedDateTitle" class="track-date-title">January 1, 2027</h1>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="day-nav-group">
+        <button id="prevDayBtn" class="icon-btn" title="Previous day" aria-label="Previous day">‹</button>
+        <button id="todayBtn" class="pill-btn subtle" title="Jump to today">Today</button>
+        <button id="nextDayBtn" class="icon-btn" title="Next day" aria-label="Next day">›</button>
+      </div>
+
+      <div class="theme-toggle" role="group" aria-label="Widget palette">
+        <button id="themeEditorialBtn" class="seg-btn active" data-mode="editorial">Ink</button>
+        <button id="themeStudioBtn" class="seg-btn" data-mode="studio">Studio</button>
+      </div>
+
+      <button id="backupBtn" class="pill-btn subtle" title="Export or import your habits">Backup</button>
+      <a href="index.html" class="pill-btn primary nav-link-btn">← Year View</a>
+    </div>
+  </header>
+
+  <!-- Habits Listed Immediately at the Top -->
+  <main class="tracking-view" aria-label="Daily habit tracking">
+    <div class="tracking-layout">
+      <div class="tracking-main-col">
+        <section class="day-card day-card-top">
+          <div class="habits-top-bar">
+            <div id="habitTabs" class="habit-tabs" role="tablist" aria-label="Habit sections">
+              <button type="button" class="habit-tab active" data-tab="routine" role="tab" aria-selected="true">Daily Routine</button>
+              <button type="button" class="habit-tab" data-tab="nonneg" role="tab" aria-selected="false">Non-Negotiables</button>
+              <button type="button" class="habit-tab" data-tab="all" role="tab" aria-selected="false">All</button>
+            </div>
+            <span id="dayProgressBadge" class="progress-badge">0 / 39 done</span>
+          </div>
+
+          <div id="habitGroupsContainer" class="habit-groups" aria-label="Habits for selected date"></div>
+
+          <form id="addHabitForm" class="add-habit-form">
+            <input
+              id="newHabitInput"
+              type="text"
+              maxlength="80"
+              placeholder="+ Add a habit..."
+              autocomplete="off"
+            />
+            <select id="newHabitCategory" class="cat-select" aria-label="Habit category">
+              <option value="morning">Morning</option>
+              <option value="day">During the Day</option>
+              <option value="night">Night</option>
+              <option value="nonneg">Non-Negotiables</option>
+            </select>
+            <button type="submit" class="add-btn">Add</button>
+          </form>
+
+          <div class="note-row">
+            <input
+              id="dayNoteInput"
+              type="text"
+              maxlength="80"
+              placeholder="Optional milestone or note for this day..."
+              autocomplete="off"
+            />
+          </div>
+        </section>
+      </div>
+
+      <!-- Animated Dot-Matrix Metrics & Wheel Focus -->
+      <aside class="tracking-side-col" aria-label="Habit metrics">
+        <section class="widgets-grid">
+          <article class="dm-widget w-today" data-widget="today">
+            <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+            <div class="dm-meta">
+              <span class="dm-label">Daily pulse</span>
+              <strong id="statTodayValue" class="dm-value">0%</strong>
+            </div>
+          </article>
+
+          <article class="dm-widget w-streak" data-widget="streak">
+            <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+            <div class="dm-meta">
+              <span class="dm-label">Active streak</span>
+              <strong id="statStreakValue" class="dm-value">0d</strong>
+            </div>
+          </article>
+
+          <article class="dm-widget w-year" data-widget="year">
+            <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+            <div class="dm-meta">
+              <span class="dm-label">Year logged</span>
+              <strong id="statYearValue" class="dm-value">0%</strong>
+            </div>
+          </article>
+
+          <article class="dm-widget w-moon" data-widget="moon">
+            <canvas class="dm-canvas" width="168" height="84" aria-hidden="true"></canvas>
+            <div class="dm-meta">
+              <span id="statMoonLabel" class="dm-label">Lunar phase</span>
+              <strong id="statMoonDate" class="dm-value">Jan 1</strong>
+            </div>
+          </article>
+        </section>
+
+        <div class="side-focus-card">
+          <span class="filter-label">Year wheel focus</span>
+          <div id="habitFilterPills" class="filter-pills"></div>
+          <select id="habitSelectFocus" class="focus-select" aria-label="Filter metrics by single habit">
+            <option value="">Single habit…</option>
+          </select>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="backupDialog" class="clean-dialog">
+    <div class="dialog-head">
+      <h3>Habit Data Backup</h3>
+      <button id="closeBackupBtn" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <p class="dialog-desc">Your habits live locally in your browser. Export a JSON copy anytime or restore one.</p>
+    <div class="dialog-actions">
+      <button id="exportBtn" class="pill-btn">Download JSON</button>
+      <label class="pill-btn subtle file-label">
+        Import JSON
+        <input id="importInput" type="file" accept=".json,application/json" hidden />
+      </label>
+      <button id="resetDemoBtn" class="pill-btn danger">Reset Sample Data</button>
+    </div>
+  </dialog>
+
+  <script src="calendar-math.js"></script>
+  <script src="dotmatrix.js"></script>
+  <script src="track.js"></script>
+</body>
+</html>
