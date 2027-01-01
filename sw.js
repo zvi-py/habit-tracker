@@ -1,14 +1,14 @@
-const CACHE_NAME = 'habit-tracker-v5';
+const CACHE_NAME = 'habit-tracker-v6';
 const CORE_ASSETS = [
   './',
   './index.html',
   './track.html',
-  './styles.css',
-  './calendar-math.js',
-  './dotmatrix.js',
-  './wheel.js',
-  './app.js',
-  './track.js',
+  './styles.css?v=6',
+  './calendar-math.js?v=6',
+  './dotmatrix.js?v=6',
+  './wheel.js?v=6',
+  './app.js?v=6',
+  './track.js?v=6',
   './manifest.webmanifest',
   './assets/icon.jpg',
   './assets/icon-192.png',
@@ -40,40 +40,26 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  const accept = event.request.headers.get('accept') || '';
-  const isNavigation =
-    event.request.mode === 'navigate' ||
-    url.pathname.endsWith('/') ||
-    url.pathname.endsWith('/index.html') ||
-    url.pathname.endsWith('/track.html') ||
-    accept.includes('text/html');
-
-  if (isNavigation) {
-    const fallback = url.pathname.endsWith('/track.html') ? './track.html' : './index.html';
-    event.respondWith(
-      fetch(event.request, { cache: 'no-store' })
-        .then((response) => {
-          if (response && response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(fallback, copy)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request).then((m) => m || caches.match(fallback)))
-    );
-    return;
-  }
-
+  // Network-first for HTML, JS, and CSS so code updates take effect immediately,
+  // falling back to cache only when offline.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
+    fetch(event.request, { cache: 'no-store' })
+      .then((response) => {
         if (response && response.ok && response.type === 'basic') {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
         }
         return response;
-      });
-    })
+      })
+      .catch(() =>
+        caches.match(event.request).then((m) => {
+          if (m) return m;
+          if (event.request.mode === 'navigate') {
+            const fallback = url.pathname.endsWith('/track.html') ? './track.html' : './index.html';
+            return caches.match(fallback);
+          }
+          return undefined;
+        })
+      )
   );
 });
