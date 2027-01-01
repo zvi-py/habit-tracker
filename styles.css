@@ -846,12 +846,12 @@ body[data-view="tracking"] .view-landing-only { display: none !important; }
   border-color: transparent;
 }
 
-.widgets-grid-4 {
+.widgets-grid.widgets-grid-4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.habit-matrix-grid-wide {
-  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+.habit-matrix-grid.habit-matrix-grid-wide {
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
 }
 
 .nav-link-btn,
@@ -1652,7 +1652,7 @@ body[data-theme="studio"] .w-moon {
     grid-template-columns: 1fr;
   }
 
-  .widgets-grid-4 {
+  .widgets-grid.widgets-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
