@@ -777,6 +777,7 @@ body[data-view="tracking"] .view-landing-only { display: none !important; }
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 
 .tracking-side-col {
@@ -1533,7 +1534,15 @@ body[data-theme="studio"] .w-moon {
 
 @media (max-width: 600px) {
   .topbar {
-    padding: 10px 14px;
+    padding: 10px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .topbar-controls {
+    justify-content: space-between;
+    gap: 6px;
   }
 
   .brand-sub {
@@ -1545,21 +1554,57 @@ body[data-theme="studio"] .w-moon {
   }
 
   .tracking-view {
-    padding: 12px 12px 32px;
+    padding: 10px 10px 32px;
   }
 
   .day-card {
-    padding: 16px 14px;
+    padding: 14px 12px;
+    border-radius: 18px;
+  }
+
+  .habit-tabs {
+    width: 100%;
+    flex-wrap: wrap;
+    border-radius: 14px;
+  }
+
+  .habit-tab {
+    flex: 1 1 auto;
+    padding: 6px 8px;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .habit-item {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .habit-name {
+    font-size: 12.5px;
+    white-space: normal;
   }
 
   .habit-matrix-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 9px;
   }
 
   .habit-matrix-chip {
     padding: 3px 6px;
     font-size: 9.5px;
+  }
+
+  .add-habit-form {
+    flex-wrap: wrap;
+  }
+
+  .add-habit-form input {
+    flex: 1 1 100%;
+  }
+
+  .cat-select {
+    flex: 1;
   }
 }
 
