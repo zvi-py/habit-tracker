@@ -1,14 +1,15 @@
-const CACHE_NAME = 'habit-tracker-v6';
+const CACHE_NAME = 'habit-tracker-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
   './track.html',
-  './styles.css?v=6',
-  './calendar-math.js?v=6',
-  './dotmatrix.js?v=6',
-  './wheel.js?v=6',
-  './app.js?v=6',
-  './track.js?v=6',
+  './styles.css?v=7',
+  './calendar-math.js?v=7',
+  './sync.js?v=7',
+  './dotmatrix.js?v=7',
+  './wheel.js?v=7',
+  './app.js?v=7',
+  './track.js?v=7',
   './manifest.webmanifest',
   './assets/icon.jpg',
   './assets/icon-192.png',
@@ -40,8 +41,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML, JS, and CSS so code updates take effect immediately,
-  // falling back to cache only when offline.
   event.respondWith(
     fetch(event.request, { cache: 'no-store' })
       .then((response) => {

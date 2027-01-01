@@ -33,9 +33,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
-<body data-theme="editorial" data-view="landing">
+<body data-theme="studio" data-view="landing">
   <div class="paper-grain" aria-hidden="true"></div>
 
   <!-- ===================================================================
@@ -68,6 +68,7 @@
             <span>Track Habits</span>
             <span class="cta-arrow" aria-hidden="true">→</span>
           </a>
+          <button id="landingSyncBtn" class="pill-btn subtle" title="Sync across desktop and phone">Sync</button>
           <button id="landingInstallBtn" class="pill-btn subtle" hidden title="Install Habit Tracker">Install</button>
         </div>
       </div>
@@ -116,8 +117,34 @@
     </div>
   </main>
 
-  <script src="calendar-math.js?v=6"></script>
-  <script src="wheel.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <!-- Cloud Account Sync Dialog -->
+  <dialog id="syncDialog" class="clean-dialog">
+    <div class="dialog-head">
+      <h3>Cloud Sync · Phone &amp; Desktop</h3>
+      <button id="closeSyncBtn" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <p id="syncStatusDesc" class="dialog-desc">Sign in or create an account so your habits and logs sync automatically between your computer and phone.</p>
+    <form id="syncAuthForm" class="sync-form">
+      <input id="syncEmailInput" type="email" placeholder="Email address" required autocomplete="email" />
+      <input id="syncPassInput" type="password" placeholder="Password (min 6 chars)" minlength="6" required autocomplete="current-password" />
+      <p id="syncErrorMsg" class="sync-error" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit" data-mode="login" class="pill-btn primary">Sign In</button>
+        <button type="button" id="syncRegisterBtn" class="pill-btn">Create Account</button>
+      </div>
+    </form>
+    <div id="syncSignedInBox" class="sync-signed-in" hidden>
+      <p class="sync-account-line">Signed in as <strong id="syncAccountEmail"></strong></p>
+      <div class="dialog-actions">
+        <button type="button" id="syncNowBtn" class="pill-btn primary">Sync Now</button>
+        <button type="button" id="syncLogoutBtn" class="pill-btn danger">Sign Out</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="calendar-math.js?v=7"></script>
+  <script src="sync.js?v=7"></script>
+  <script src="wheel.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

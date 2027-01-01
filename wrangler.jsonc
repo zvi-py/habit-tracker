@@ -1,0 +1,15 @@
+{
+  "name": "habit-tracker-sync",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-29",
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "habit-tracker-db",
+      "database_id": "872f52f4-77a0-4dd1-8b39-82e5b840fc1a"
+    }
+  ]
+}

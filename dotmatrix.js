@@ -11,6 +11,9 @@ window.OrbitDotMatrix = (() => {
     streak: 0,
     yearRatio: 0,
     moonPhase: 0.15,
+    doneCount: 0,
+    missedCount: 0,
+    linkedHabitName: 'All habits',
   };
 
   let rippleUntil = 0;
@@ -34,11 +37,9 @@ window.OrbitDotMatrix = (() => {
   }
 
   function computeIntensity(kind, c, r, tSec) {
-    const cx = (COLS - 1) / 2;
     const cy = (ROWS - 1) / 2;
 
     if (kind === 'today') {
-      // Animated flame / pulse beacon (inspired by orange Deep Work widget in Pin 2)
       const ratio = metrics.todayRatio;
       const dx = c - 4.5;
       const dy = (ROWS - 1 - r);
@@ -47,10 +48,9 @@ window.OrbitDotMatrix = (() => {
       const width = Math.max(0.6, (1 - dy / (maxH + 0.5)) * 2.4);
       const inFlame = dy <= maxH && Math.abs(dx - sway * (dy / 6)) <= width;
 
-      // Secondary equalizer bars on right side showing completion
       let inBar = false;
       if (c >= 10 && c <= 18 && c % 2 === 0) {
-        const barIdx = (c - 10) / 2; // 0..4
+        const barIdx = (c - 10) / 2;
         const threshold = (barIdx + 1) / 5;
         const barH = ratio >= threshold ? 4 + ((barIdx * 3) % 4) : 1;
         const shimmer = ratio >= threshold ? Math.round(Math.sin(tSec * 3 + barIdx) * 0.5) : 0;
@@ -60,7 +60,6 @@ window.OrbitDotMatrix = (() => {
     }
 
     if (kind === 'streak') {
-      // Animated rising cadence bars (inspired by lime Steps widget in Pin 2)
       const streakNorm = Math.min(1, metrics.streak / 14);
       const activeCols = Math.max(2, Math.round(streakNorm * (COLS - 2)));
       const wave = Math.sin(tSec * 2.8 - c * 0.45);
@@ -69,14 +68,12 @@ window.OrbitDotMatrix = (() => {
         : 0;
       const fromBottom = ROWS - 1 - r;
       if (c % 2 === 0 && fromBottom <= h && h > 0) return 1;
-      // Moving spark dot along top
       const runner = Math.floor((tSec * 6) % COLS);
       if (c === runner && r === 1) return 0.85;
       return 0;
     }
 
     if (kind === 'year') {
-      // Horizontal battery / orbital progress meter (inspired by beige battery widget in Pin 2)
       const fillCols = Math.round(metrics.yearRatio * 14);
       const isFrame =
         ((r === 1 || r === 7) && c >= 2 && c <= 16) ||
@@ -94,7 +91,6 @@ window.OrbitDotMatrix = (() => {
     }
 
     if (kind === 'moon') {
-      // Lunar phase disc + twinkling stars (inspired by midnight Waxing Crescent widget in Pin 2)
       const mx = 6;
       const my = cy;
       const rad = 3.6;
@@ -103,25 +99,14 @@ window.OrbitDotMatrix = (() => {
       const dist = Math.hypot(dx, dy);
 
       if (dist <= rad) {
-        const p = metrics.moonPhase; // 0 new, 0.25 firstQ, 0.5 full, 0.75 lastQ
-        const illum = Math.cos(p * Math.PI * 2); // +1 new, -1 full
+        const p = metrics.moonPhase;
+        const illum = Math.cos(p * Math.PI * 2);
         const termX = dx / Math.sqrt(Math.max(0.01, rad * rad - dy * dy));
-        if (p < 0.5) {
-          // Waxing: lit on right
-          return termX > illum ? 1 : 0.18;
-        } else {
-          // Waning: lit on left
-          return termX < -illum ? 1 : 0.18;
-        }
+        if (p < 0.5) return termX > illum ? 1 : 0.18;
+        return termX < -illum ? 1 : 0.18;
       }
 
-      // Subtle twinkling stars on the right
-      const stars = [
-        [13, 2, 0.0],
-        [16, 4, 1.7],
-        [14, 6, 3.1],
-        [18, 2, 4.4],
-      ];
+      const stars = [[13, 2, 0.0], [16, 4, 1.7], [14, 6, 3.1], [18, 2, 4.4]];
       for (const [sc, sr, phase] of stars) {
         if (c === sc && r === sr) {
           return 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 2.2 + phase));
@@ -172,18 +157,14 @@ window.OrbitDotMatrix = (() => {
           const x = padX + (c + 0.5) * cellW;
           const y = padY + (r + 0.5) * cellH;
 
-          // Staggered Pin-2 sweep-in on load
           const sweepPos = (c / COLS) * 0.72 + (wIdx * 0.08);
           const visible = mountProgress >= sweepPos;
-
           let intensity = visible ? computeIntensity(kind, c, r, tSec) : 0;
 
           if (inRipple) {
             const waveX = rippleAge * (COLS + 4);
             const dist = Math.abs(c - waveX);
-            if (dist < 2.2) {
-              intensity = Math.max(intensity, 0.85 * (1 - dist / 2.2));
-            }
+            if (dist < 2.2) intensity = Math.max(intensity, 0.85 * (1 - dist / 2.2));
           }
 
           ctx.beginPath();
@@ -207,6 +188,67 @@ window.OrbitDotMatrix = (() => {
     }
   }
 
+  /**
+   * Renders a 15x4 (60-day) colored dot-matrix grid for an individual habit card:
+   * - Done days: bright solid square/circle dot
+   * - Missed days: hollow ring / cross dot so missed days stand out clearly
+   * - Future days: subtle dot
+   */
+  function drawHabitCardCanvas(canvas, slots, colors) {
+    if (!canvas) return;
+    const cols = 15;
+    const rows = 4;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth || 168;
+    const h = canvas.clientHeight || 48;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const cellW = w / cols;
+    const cellH = h / rows;
+    const rDot = Math.min(cellW, cellH) * 0.31;
+
+    for (let idx = 0; idx < cols * rows; idx++) {
+      const col = Math.floor(idx / rows);
+      const row = idx % rows;
+      const x = (col + 0.5) * cellW;
+      const y = (row + 0.5) * cellH;
+      const status = slots[idx] || 'future';
+
+      if (status === 'done') {
+        ctx.beginPath();
+        ctx.arc(x, y, rDot, 0, Math.PI * 2);
+        ctx.fillStyle = colors.dotOn;
+        ctx.fill();
+      } else if (status === 'missed') {
+        // Hollow ring + tiny diagonal slash for missed days
+        ctx.beginPath();
+        ctx.arc(x, y, rDot * 0.9, 0, Math.PI * 2);
+        ctx.strokeStyle = colors.dotMiss;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      } else if (status === 'today') {
+        ctx.beginPath();
+        ctx.arc(x, y, rDot * 0.95, 0, Math.PI * 2);
+        ctx.strokeStyle = colors.dotOn;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, rDot * 0.68, 0, Math.PI * 2);
+        ctx.fillStyle = colors.dotFuture;
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
   function start() {
     requestAnimationFrame(drawAll);
   }
@@ -215,5 +257,6 @@ window.OrbitDotMatrix = (() => {
     start,
     updateMetrics,
     triggerRipple,
+    drawHabitCardCanvas,
   };
 })();

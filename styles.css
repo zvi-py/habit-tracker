@@ -1201,13 +1201,197 @@ body[data-theme="editorial"] .w-moon {
   --dm-dot-dim: rgba(250, 248, 243, 0.14);
 }
 
-/* Studio Color Widget Theme */
+/* Studio Color Widget Theme (Card 1 reflects linked habit color) */
 body[data-theme="studio"] .w-today {
-  background: #F14E23;
-  color: #FFFDF8;
+  background: var(--linked-bg, #F14E23);
+  color: var(--linked-fg, #FFFDF8);
   border-color: transparent;
-  --dm-dot-on: #FFFDF8;
-  --dm-dot-dim: rgba(255, 253, 248, 0.22);
+  --dm-dot-on: var(--linked-dot-on, #FFFDF8);
+  --dm-dot-dim: var(--linked-dot-dim, rgba(255, 253, 248, 0.22));
+}
+
+/* Linked Habit Banner & Row Matrix Chip */
+.linked-habit-banner {
+  background: var(--paper-elevated);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.linked-habit-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.linked-habit-counts {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+
+.habit-item.is-linked-row {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.habit-matrix-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(23, 23, 21, 0.14);
+  background: var(--chip-bg, #E7E4DB);
+  color: var(--chip-fg, #171715);
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.habit-matrix-chip:hover {
+  transform: translateY(-1px);
+}
+
+.habit-matrix-chip.active {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Per-Habit Colored Dot-Matrix Cards Grid */
+.habit-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.habit-dot-card {
+  border-radius: 20px;
+  padding: 13px 14px 12px;
+  border: 1.5px solid rgba(23, 23, 21, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.habit-dot-card:hover {
+  transform: translateY(-2px);
+}
+
+.habit-dot-card.is-linked {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.hdc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hdc-cat {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+.hdc-check-btn {
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.hdc-check-btn.is-done {
+  background: var(--card-fg, #171715);
+  color: var(--card-bg, #FAF8F3);
+}
+
+.hdc-canvas {
+  width: 100%;
+  height: 52px;
+  display: block;
+}
+
+.hdc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hdc-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.hdc-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.88;
+}
+
+/* Cloud Sync Dialog & Status Pill */
+.pill-btn.is-synced {
+  border-color: #2f6f44;
+  color: #235935;
+}
+
+.sync-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sync-form input {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  outline: none;
+}
+
+.sync-form input:focus {
+  border-color: var(--ink);
+  background: #fff;
+}
+
+.sync-error {
+  margin: 0;
+  font-size: 12px;
+  color: #b42318;
+}
+
+.sync-account-line {
+  margin: 8px 0 4px;
+  font-size: 13px;
 }
 
 body[data-theme="studio"] .w-streak {
@@ -1361,11 +1545,21 @@ body[data-theme="studio"] .w-moon {
   }
 
   .tracking-view {
-    padding: 14px 14px 32px;
+    padding: 12px 12px 32px;
   }
 
   .day-card {
-    padding: 18px 16px;
+    padding: 16px 14px;
+  }
+
+  .habit-matrix-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .habit-matrix-chip {
+    padding: 3px 6px;
+    font-size: 9.5px;
   }
 }
 

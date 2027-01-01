@@ -5,8 +5,9 @@
 (() => {
   const Cal = window.OrbitCalendar;
   const Wheel = window.OrbitWheel;
+  const Sync = window.OrbitSync;
 
-  const state = Cal.loadState();
+  let state = Cal.loadState();
   const todayKey = Cal.getTodayKey();
   let currentYear = new Date().getFullYear();
   let yearDays = Cal.buildYearDays(currentYear);
@@ -152,9 +153,22 @@
   landingNextYearBtn.addEventListener('click', () => setYear(currentYear + 1));
   closeArcBtn.addEventListener('click', () => { monthArcDrawer.hidden = true; });
 
-  document.body.setAttribute('data-theme', state.theme || 'editorial');
+  document.body.setAttribute('data-theme', state.theme || 'studio');
   landingYearLabelEl.textContent = String(currentYear);
   renderAll();
+
+  if (Sync) {
+    Sync.bindUI({
+      triggerBtn: document.getElementById('landingSyncBtn'),
+      getState: () => state,
+      onCloudState: (cloudState) => {
+        state = Cal.normalizeState(cloudState);
+        Cal.saveState(state);
+        document.body.setAttribute('data-theme', state.theme || 'studio');
+        renderAll();
+      },
+    });
+  }
 
   // Offline PWA Service Worker & Install Prompt
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

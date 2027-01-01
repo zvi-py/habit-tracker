@@ -23,6 +23,17 @@ window.OrbitCalendar = (() => {
 
   const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+  // Signature Studio colored dot-matrix card themes (Pin 2 aesthetic)
+  const CARD_THEMES = [
+    { id: 'orange', bg: '#F14E23', fg: '#FFFDF8', dotOn: '#FFFDF8', dotMiss: 'rgba(255,253,248,0.28)', dotFuture: 'rgba(255,253,248,0.13)' },
+    { id: 'lime', bg: '#CEF33B', fg: '#14170E', dotOn: '#14170E', dotMiss: 'rgba(20,23,14,0.28)', dotFuture: 'rgba(20,23,14,0.11)' },
+    { id: 'cobalt', bg: '#2139F4', fg: '#F7F9FF', dotOn: '#F7F9FF', dotMiss: 'rgba(247,249,255,0.28)', dotFuture: 'rgba(247,249,255,0.13)' },
+    { id: 'stone', bg: '#E7E4DB', fg: '#171715', dotOn: '#171715', dotMiss: 'rgba(200,90,50,0.45)', dotFuture: 'rgba(23,23,21,0.10)' },
+    { id: 'midnight', bg: '#0F1430', fg: '#F4F6FF', dotOn: '#F4F6FF', dotMiss: 'rgba(241,78,35,0.48)', dotFuture: 'rgba(244,246,255,0.14)' },
+    { id: 'forest', bg: '#1B4D3E', fg: '#F2FAF6', dotOn: '#CEF33B', dotMiss: 'rgba(242,250,246,0.26)', dotFuture: 'rgba(242,250,246,0.11)' },
+    { id: 'plum', bg: '#4A2B5E', fg: '#FAF6FF', dotOn: '#FAF6FF', dotMiss: 'rgba(250,246,255,0.28)', dotFuture: 'rgba(250,246,255,0.13)' },
+  ];
+
   const CATEGORIES = [
     { id: 'morning', label: 'Morning', tab: 'routine', color: '#C85A32' },
     { id: 'day', label: 'During the Day', tab: 'routine', color: '#2F5D62' },
@@ -30,54 +41,71 @@ window.OrbitCalendar = (() => {
     { id: 'nonneg', label: 'Daily Non-Negotiables', tab: 'nonneg', color: '#171715' },
   ];
 
-  const DEFAULT_HABITS = [
+  const RAW_STARTER = [
     // DAILY ROUTINE — Morning
-    { id: 'mr-1', name: 'Wake up and practise gratitude', category: 'morning', color: '#C85A32' },
-    { id: 'mr-2', name: 'Brush teeth', category: 'morning', color: '#C85A32' },
-    { id: 'mr-3', name: 'Get fresh air', category: 'morning', color: '#C85A32' },
-    { id: 'mr-4', name: 'Morning sunlight', category: 'morning', color: '#C85A32' },
-    { id: 'mr-5', name: 'Lymphatic drainage', category: 'morning', color: '#C85A32' },
-    { id: 'mr-6', name: 'Namaz', category: 'morning', color: '#C85A32' },
-    { id: 'mr-7', name: 'Morning affirmations', category: 'morning', color: '#C85A32' },
-    { id: 'mr-8', name: 'Caffeine intake', category: 'morning', color: '#C85A32' },
-    { id: 'mr-9', name: 'High-cortisol activity', category: 'morning', color: '#C85A32' },
-
+    ['mr-1', 'Wake up and practise gratitude', 'morning'],
+    ['mr-2', 'Brush teeth', 'morning'],
+    ['mr-3', 'Get fresh air', 'morning'],
+    ['mr-4', 'Morning sunlight', 'morning'],
+    ['mr-5', 'Lymphatic drainage', 'morning'],
+    ['mr-6', 'Namaz', 'morning'],
+    ['mr-7', 'Morning affirmations', 'morning'],
+    ['mr-8', 'Caffeine intake', 'morning'],
+    ['mr-9', 'High-cortisol activity', 'morning'],
     // DAILY ROUTINE — During the Day
-    { id: 'dy-1', name: 'Read', category: 'day', color: '#2F5D62' },
-    { id: 'dy-2', name: 'LeetCode', category: 'day', color: '#2F5D62' },
-    { id: 'dy-3', name: 'Learn something new', category: 'day', color: '#2F5D62' },
-    { id: 'dy-4', name: 'GitHub commits', category: 'day', color: '#2F5D62' },
-    { id: 'dy-5', name: 'Sudoku', category: 'day', color: '#2F5D62' },
-    { id: 'dy-6', name: 'Workout (morning or evening)', category: 'day', color: '#2F5D62' },
-    { id: 'dy-7', name: '10K steps', category: 'day', color: '#2F5D62' },
-    { id: 'dy-8', name: 'One relaxing activity', category: 'day', color: '#2F5D62' },
-
+    ['dy-1', 'Read', 'day'],
+    ['dy-2', 'LeetCode', 'day'],
+    ['dy-3', 'Learn something new', 'day'],
+    ['dy-4', 'GitHub commits', 'day'],
+    ['dy-5', 'Sudoku', 'day'],
+    ['dy-6', 'Workout (morning or evening)', 'day'],
+    ['dy-7', '10K steps', 'day'],
+    ['dy-8', 'One relaxing activity', 'day'],
     // DAILY ROUTINE — Night
-    { id: 'ng-1', name: 'Gratitude / reflection', category: 'night', color: '#6E5A7D' },
-    { id: 'ng-2', name: 'Prepare for tomorrow', category: 'night', color: '#6E5A7D' },
-    { id: 'ng-3', name: 'Night affirmations while falling asleep', category: 'night', color: '#6E5A7D' },
-    { id: 'ng-4', name: 'Sleep before 11:47 PM', category: 'night', color: '#6E5A7D' },
-
+    ['ng-1', 'Gratitude / reflection', 'night'],
+    ['ng-2', 'Prepare for tomorrow', 'night'],
+    ['ng-3', 'Night affirmations while falling asleep', 'night'],
+    ['ng-4', 'Sleep before 11:47 PM', 'night'],
     // DAILY NON-NEGOTIABLES
-    { id: 'nn-1', name: 'Namaz', category: 'nonneg', color: '#171715' },
-    { id: 'nn-2', name: 'Morning affirmations (after Namaz)', category: 'nonneg', color: '#171715' },
-    { id: 'nn-3', name: 'Practise gratitude', category: 'nonneg', color: '#171715' },
-    { id: 'nn-4', name: 'Get fresh air', category: 'nonneg', color: '#171715' },
-    { id: 'nn-5', name: 'Morning sunlight', category: 'nonneg', color: '#171715' },
-    { id: 'nn-6', name: '10K steps', category: 'nonneg', color: '#171715' },
-    { id: 'nn-7', name: 'LeetCode practice', category: 'nonneg', color: '#171715' },
-    { id: 'nn-8', name: 'GitHub commits', category: 'nonneg', color: '#171715' },
-    { id: 'nn-9', name: 'Read', category: 'nonneg', color: '#171715' },
-    { id: 'nn-10', name: 'Learn something new', category: 'nonneg', color: '#171715' },
-    { id: 'nn-11', name: 'Sudoku', category: 'nonneg', color: '#171715' },
-    { id: 'nn-12', name: 'Maximum 1 hour of social media', category: 'nonneg', color: '#171715' },
-    { id: 'nn-13', name: 'No added sugar', category: 'nonneg', color: '#171715' },
-    { id: 'nn-14', name: 'Stay hydrated', category: 'nonneg', color: '#171715' },
-    { id: 'nn-15', name: 'Workout / physical activity', category: 'nonneg', color: '#171715' },
-    { id: 'nn-16', name: 'No caffeine after 3 PM', category: 'nonneg', color: '#171715' },
-    { id: 'nn-17', name: 'Sleep before 11:47 PM', category: 'nonneg', color: '#171715' },
-    { id: 'nn-18', name: 'Night affirmations while falling asleep', category: 'nonneg', color: '#171715' },
+    ['nn-1', 'Namaz', 'nonneg'],
+    ['nn-2', 'Morning affirmations (after Namaz)', 'nonneg'],
+    ['nn-3', 'Practise gratitude', 'nonneg'],
+    ['nn-4', 'Get fresh air', 'nonneg'],
+    ['nn-5', 'Morning sunlight', 'nonneg'],
+    ['nn-6', '10K steps', 'nonneg'],
+    ['nn-7', 'LeetCode practice', 'nonneg'],
+    ['nn-8', 'GitHub commits', 'nonneg'],
+    ['nn-9', 'Read', 'nonneg'],
+    ['nn-10', 'Learn something new', 'nonneg'],
+    ['nn-11', 'Sudoku', 'nonneg'],
+    ['nn-12', 'Maximum 1 hour of social media', 'nonneg'],
+    ['nn-13', 'No added sugar', 'nonneg'],
+    ['nn-14', 'Stay hydrated', 'nonneg'],
+    ['nn-15', 'Workout / physical activity', 'nonneg'],
+    ['nn-16', 'No caffeine after 3 PM', 'nonneg'],
+    ['nn-17', 'Sleep before 11:47 PM', 'nonneg'],
+    ['nn-18', 'Night affirmations while falling asleep', 'nonneg'],
   ];
+
+  const DEFAULT_HABITS = RAW_STARTER.map(([id, name, category], idx) => {
+    const cat = CATEGORIES.find(c => c.id === category);
+    const theme = CARD_THEMES[idx % CARD_THEMES.length];
+    return {
+      id,
+      name,
+      category,
+      color: cat ? cat.color : '#171715',
+      cardTheme: theme.id,
+    };
+  });
+
+  function getCardTheme(habit, fallbackIndex = 0) {
+    if (habit && habit.cardTheme) {
+      const found = CARD_THEMES.find(t => t.id === habit.cardTheme);
+      if (found) return found;
+    }
+    return CARD_THEMES[fallbackIndex % CARD_THEMES.length];
+  }
 
   function isLeapYear(year) {
     return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -189,19 +217,39 @@ window.OrbitCalendar = (() => {
         '2027-09-22': 'September Equinox · Autumn balance',
         '2027-12-21': 'Winter Solstice · Quiet turning',
       },
-      theme: 'editorial',
+      theme: 'studio',
+      updatedAt: new Date().toISOString(),
     };
   }
 
-  function normalizeHabit(h) {
+  function normalizeHabit(h, idx = 0) {
     const validCats = new Set(CATEGORIES.map(c => c.id));
     const category = validCats.has(h.category) ? h.category : 'morning';
     const catMeta = CATEGORIES.find(c => c.id === category);
+    const validThemes = new Set(CARD_THEMES.map(t => t.id));
+    const cardTheme = validThemes.has(h.cardTheme)
+      ? h.cardTheme
+      : CARD_THEMES[idx % CARD_THEMES.length].id;
+
     return {
       id: String(h.id || `h-${Date.now().toString(36)}`),
       name: String(h.name || 'Untitled habit'),
       category,
       color: h.color || (catMeta ? catMeta.color : '#171715'),
+      cardTheme,
+    };
+  }
+
+  function normalizeState(parsed) {
+    if (!parsed || typeof parsed !== 'object') return createStarterState();
+    return {
+      habits: Array.isArray(parsed.habits)
+        ? parsed.habits.map((h, i) => normalizeHabit(h, i))
+        : DEFAULT_HABITS.map(h => ({ ...h })),
+      logs: parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {},
+      notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
+      theme: parsed.theme === 'editorial' ? 'editorial' : 'studio',
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
     };
   }
 
@@ -209,14 +257,12 @@ window.OrbitCalendar = (() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
-        // Carry over notes/theme from v1 if user had already visited, while seeding full routine
         const fresh = createStarterState();
         try {
           const oldRaw = localStorage.getItem(LEGACY_KEY);
           if (oldRaw) {
             const old = JSON.parse(oldRaw);
             if (old && old.notes) fresh.notes = { ...fresh.notes, ...old.notes };
-            if (old && old.theme) fresh.theme = old.theme === 'studio' ? 'studio' : 'editorial';
           }
         } catch {
           // Ignore legacy parse issues
@@ -224,15 +270,7 @@ window.OrbitCalendar = (() => {
         saveState(fresh);
         return fresh;
       }
-      const parsed = JSON.parse(raw);
-      return {
-        habits: Array.isArray(parsed.habits)
-          ? parsed.habits.map(normalizeHabit)
-          : DEFAULT_HABITS.map(h => ({ ...h })),
-        logs: parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {},
-        notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
-        theme: parsed.theme === 'studio' ? 'studio' : 'editorial',
-      };
+      return normalizeState(JSON.parse(raw));
     } catch {
       return createStarterState();
     }
@@ -240,6 +278,7 @@ window.OrbitCalendar = (() => {
 
   function saveState(state) {
     try {
+      state.updatedAt = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // Ignore quota errors cleanly
@@ -280,11 +319,61 @@ window.OrbitCalendar = (() => {
     return streak;
   }
 
+  /**
+   * Computes done vs. missed counts and a recent 60-slot dot window for a single habit.
+   */
+  function computeHabitStats(state, habitId, todayKey, yearDays) {
+    let doneCount = 0;
+    let missedCount = 0;
+    let elapsedCount = 0;
+
+    const todayIdx = yearDays.findIndex(d => d.key === todayKey);
+    const effectiveEnd = todayIdx >= 0 ? todayIdx : yearDays.length - 1;
+
+    yearDays.forEach((d) => {
+      const log = state.logs[d.key] || [];
+      const isDone = log.includes(habitId);
+      if (isDone) doneCount++;
+      if (d.key < todayKey) {
+        elapsedCount++;
+        if (!isDone) missedCount++;
+      } else if (d.key === todayKey) {
+        elapsedCount++;
+      }
+    });
+
+    // Build a 60-day dot matrix window centered on progress from Jan 1 (or trailing 60 days if >60 days in)
+    const slots = [];
+    const totalSlots = 60;
+    const startIdx = Math.max(0, effectiveEnd - (totalSlots - 1));
+    for (let i = 0; i < totalSlots; i++) {
+      const dayObj = yearDays[startIdx + i];
+      if (!dayObj) {
+        slots.push('future');
+        continue;
+      }
+      const log = state.logs[dayObj.key] || [];
+      const isDone = log.includes(habitId);
+      if (isDone) slots.push('done');
+      else if (dayObj.key < todayKey) slots.push('missed');
+      else if (dayObj.key === todayKey) slots.push('today');
+      else slots.push('future');
+    }
+
+    const denominator = Math.max(1, doneCount + missedCount);
+    const rate = Math.round((doneCount / denominator) * 100);
+    const streak = computeStreak(state, todayKey, habitId);
+
+    return { doneCount, missedCount, elapsedCount, rate, streak, slots };
+  }
+
   return {
     MONTHS,
     WEEKDAYS,
+    CARD_THEMES,
     CATEGORIES,
     DEFAULT_HABITS,
+    getCardTheme,
     isLeapYear,
     daysInMonth,
     toDateKey,
@@ -294,9 +383,11 @@ window.OrbitCalendar = (() => {
     buildYearDays,
     getTodayKey,
     createStarterState,
+    normalizeState,
     loadState,
     saveState,
     filterHabitsByScope,
     computeStreak,
+    computeHabitStats,
   };
 })();
