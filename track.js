@@ -9,12 +9,13 @@
 
   let state = Cal.loadState();
   const todayKey = Cal.getTodayKey();
+  const todayYearDays = Cal.buildYearDays(Number(todayKey.slice(0, 4)));
 
   const params = new URLSearchParams(window.location.search);
   const paramDate = params.get('date');
   let selectedKey = (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) ? paramDate : todayKey;
   let currentYear = Number(selectedKey.slice(0, 4));
-  let yearDays = Cal.buildYearDays(currentYear);
+  let yearDays = currentYear === Number(todayKey.slice(0, 4)) ? todayYearDays : Cal.buildYearDays(currentYear);
 
   let linkedHabitId = state.habits[0] ? state.habits[0].id : 'all';
   let activeTab = 'routine'; // 'routine' | 'nonneg' | 'all'
@@ -99,7 +100,7 @@
 
   function buildHabitListItem(habit, idx, dayLogs) {
     const done = dayLogs.includes(habit.id);
-    const stats = Cal.computeHabitStats(state, habit.id, todayKey, yearDays);
+    const stats = Cal.computeHabitStats(state, habit, todayKey, todayYearDays);
     const cardTheme = Cal.getCardTheme(habit, idx);
     const isLinked = linkedHabitId === habit.id;
 
@@ -271,7 +272,7 @@
   function renderVisualBottom() {
     const dayLogs = state.logs[selectedKey] || [];
     const enriched = state.habits.map((habit, idx) => {
-      const stats = Cal.computeHabitStats(state, habit.id, todayKey, yearDays);
+      const stats = Cal.computeHabitStats(state, habit, todayKey, todayYearDays);
       const status = classifyConsistency(stats);
       return { habit, idx, stats, status };
     });
@@ -309,14 +310,15 @@
     let yearRatio = 0;
 
     if (focused) {
-      const fStats = Cal.computeHabitStats(state, focused.id, todayKey, yearDays);
+      const fStats = Cal.computeHabitStats(state, focused, todayKey, todayYearDays);
       const fIdx = state.habits.findIndex(h => h.id === focused.id);
       const fTheme = Cal.getCardTheme(focused, Math.max(0, fIdx));
-      statTodayLabelEl.textContent = focused.name;
+      const fCat = (Cal.CATEGORIES.find(c => c.id === focused.category) || {}).label || '';
+      statTodayLabelEl.textContent = fCat ? `${fCat} · ${focused.name}` : focused.name;
       statTodayEl.textContent = `${fStats.doneCount} done · ${fStats.missedCount} miss`;
       todayRatio = fStats.rate / 100;
       streak = fStats.streak;
-      yearRatio = yearDays.length > 0 ? fStats.doneCount / yearDays.length : 0;
+      yearRatio = todayYearDays.length > 0 ? fStats.doneCount / todayYearDays.length : 0;
 
       const wToday = document.querySelector('.w-today');
       if (wToday) {
@@ -438,6 +440,9 @@
     if (existing.length === 0) delete state.logs[dateKey];
     else state.logs[dateKey] = existing;
 
+    if (!state.dayUpdatedAt) state.dayUpdatedAt = {};
+    state.dayUpdatedAt[dateKey] = new Date().toISOString();
+
     persistAndSync();
     Matrix.triggerRipple();
     renderAll();
@@ -454,8 +459,12 @@
       category: catMeta.id,
       color: catMeta.color,
       cardTheme: theme.id,
+      createdAt: todayKey,
     };
     state.habits.push(newHabit);
+    if (state.deletedHabitIds && state.deletedHabitIds[newHabit.id]) {
+      delete state.deletedHabitIds[newHabit.id];
+    }
     linkedHabitId = newHabit.id;
     persistAndSync();
     Matrix.triggerRipple();
@@ -475,6 +484,19 @@
 
   function removeHabit(habitId) {
     state.habits = state.habits.filter(h => h.id !== habitId);
+    // Clean orphan logs and record deletion tombstone for cross-device sync
+    const nowIso = new Date().toISOString();
+    if (!state.deletedHabitIds) state.deletedHabitIds = {};
+    state.deletedHabitIds[habitId] = nowIso;
+    if (!state.dayUpdatedAt) state.dayUpdatedAt = {};
+    for (const [dk, arr] of Object.entries(state.logs)) {
+      if (Array.isArray(arr) && arr.includes(habitId)) {
+        const filtered = arr.filter(id => id !== habitId);
+        if (filtered.length) state.logs[dk] = filtered;
+        else delete state.logs[dk];
+        state.dayUpdatedAt[dk] = nowIso;
+      }
+    }
     if (linkedHabitId === habitId) linkedHabitId = state.habits[0] ? state.habits[0].id : 'all';
     if (editingHabitId === habitId) editingHabitId = null;
     persistAndSync();
@@ -526,7 +548,15 @@
     const val = dayNoteInput.value.trim();
     if (val) state.notes[selectedKey] = val;
     else delete state.notes[selectedKey];
+    if (!state.dayUpdatedAt) state.dayUpdatedAt = {};
+    state.dayUpdatedAt[selectedKey] = new Date().toISOString();
     persistAndSync();
+  });
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => renderVisualBottom(), 160);
   });
 
   backupBtn.addEventListener('click', () => backupDialog.showModal());

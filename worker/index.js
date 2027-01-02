@@ -68,6 +68,7 @@ function corsHeaders(request) {
     'Access-Control-Allow-Origin': allowed,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
     'Cache-Control': 'no-store',
   };
@@ -87,13 +88,17 @@ function getBearer(request) {
   const auth = request.headers.get('Authorization') || '';
   if (!auth.startsWith('Bearer ')) return null;
   const tok = auth.slice(7).trim();
-  return tok.length >= 20 ? tok : null;
+  return tok.length >= 20 && tok.length <= 200 ? tok : null;
 }
 
 async function createSession(env, userId) {
   const rawToken = bytesToB64Url(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await sha256B64Url(rawToken);
   const nowSec = Math.floor(Date.now() / 1000);
+  // Prune expired sessions for this user while issuing a fresh one
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?')
+    .bind(userId, nowSec)
+    .run();
   await env.DB.prepare(
     'INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)'
   )
@@ -117,11 +122,67 @@ async function getSessionUser(request, env) {
 
 function sanitizeState(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const habits = Array.isArray(raw.habits) ? raw.habits.slice(0, 200) : [];
-  const logs = raw.logs && typeof raw.logs === 'object' ? raw.logs : {};
-  const notes = raw.notes && typeof raw.notes === 'object' ? raw.notes : {};
-  const theme = raw.theme === 'studio' ? 'studio' : 'editorial';
-  return { habits, logs, notes, theme };
+
+  const habits = Array.isArray(raw.habits)
+    ? raw.habits
+        .filter((h) => h && typeof h === 'object' && typeof h.id === 'string' && typeof h.name === 'string')
+        .slice(0, 200)
+        .map((h) => ({
+          id: h.id.slice(0, 64),
+          name: h.name.trim().slice(0, 100) || 'Untitled habit',
+          category: typeof h.category === 'string' ? h.category.slice(0, 24) : 'morning',
+          color: typeof h.color === 'string' ? h.color.slice(0, 24) : '#171715',
+          cardTheme: typeof h.cardTheme === 'string' ? h.cardTheme.slice(0, 24) : 'orange',
+          createdAt: typeof h.createdAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(h.createdAt) ? h.createdAt : undefined,
+        }))
+    : [];
+
+  const logs = {};
+  if (raw.logs && typeof raw.logs === 'object') {
+    for (const [k, v] of Object.entries(raw.logs)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(v)) {
+        const clean = v.filter((id) => typeof id === 'string').slice(0, 200);
+        if (clean.length) logs[k] = clean;
+      }
+    }
+  }
+
+  const notes = {};
+  if (raw.notes && typeof raw.notes === 'object') {
+    for (const [k, v] of Object.entries(raw.notes)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === 'string' && v.trim()) {
+        notes[k] = v.trim().slice(0, 120);
+      }
+    }
+  }
+
+  const dayUpdatedAt = {};
+  if (raw.dayUpdatedAt && typeof raw.dayUpdatedAt === 'object') {
+    for (const [k, v] of Object.entries(raw.dayUpdatedAt)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === 'string') {
+        dayUpdatedAt[k] = v.slice(0, 40);
+      }
+    }
+  }
+
+  const deletedHabitIds = {};
+  if (raw.deletedHabitIds && typeof raw.deletedHabitIds === 'object') {
+    let count = 0;
+    for (const [k, v] of Object.entries(raw.deletedHabitIds)) {
+      if (typeof k === 'string' && typeof v === 'string' && count < 300) {
+        deletedHabitIds[k.slice(0, 64)] = v.slice(0, 40);
+        count++;
+      }
+    }
+  }
+
+  const startedAt = typeof raw.startedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.startedAt)
+    ? raw.startedAt
+    : undefined;
+  const theme = raw.theme === 'editorial' ? 'editorial' : 'studio';
+  const updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt.slice(0, 40) : new Date().toISOString();
+
+  return { habits, logs, notes, dayUpdatedAt, deletedHabitIds, startedAt, theme, updatedAt };
 }
 
 export default {
@@ -198,7 +259,6 @@ export default {
           .bind(user.id)
           .first();
 
-        // If cloud has no state yet and client sent local state, seed cloud
         if (!row && body.state) {
           const initState = sanitizeState(body.state);
           if (initState) {
@@ -267,7 +327,7 @@ export default {
       }
 
       return json(request, { error: 'Not found' }, 404);
-    } catch (err) {
+    } catch {
       return json(request, { error: 'Server error' }, 500);
     }
   },

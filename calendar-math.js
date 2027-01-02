@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Habit Tracker — Calendar Math, Lunar Phases & Dynamic Habit Store
+   Habit Tracker — Calendar Math, Lunar Phases & Conflict-Free Store
    ========================================================================== */
 
 window.OrbitCalendar = (() => {
@@ -207,22 +207,27 @@ window.OrbitCalendar = (() => {
   }
 
   function createStarterState() {
+    const today = getTodayKey();
+    const y = today.slice(0, 4);
     return {
-      habits: DEFAULT_HABITS.map(h => ({ ...h })),
+      habits: DEFAULT_HABITS.map(h => ({ ...h, createdAt: today })),
       logs: {},
       notes: {
-        '2027-01-01': 'New year orbit begins',
-        '2027-03-20': 'Vernal Equinox · Equal day & night',
-        '2027-06-21': 'Summer Solstice · Longest light',
-        '2027-09-22': 'September Equinox · Autumn balance',
-        '2027-12-21': 'Winter Solstice · Quiet turning',
+        [`${y}-01-01`]: 'New year orbit begins',
+        [`${y}-03-20`]: 'Vernal Equinox · Equal day & night',
+        [`${y}-06-21`]: 'Summer Solstice · Longest light',
+        [`${y}-09-22`]: 'September Equinox · Autumn balance',
+        [`${y}-12-21`]: 'Winter Solstice · Quiet turning',
       },
+      dayUpdatedAt: {},
+      deletedHabitIds: {},
+      startedAt: today,
       theme: 'studio',
       updatedAt: new Date().toISOString(),
     };
   }
 
-  function normalizeHabit(h, idx = 0) {
+  function normalizeHabit(h, idx = 0, fallbackDate = getTodayKey()) {
     const validCats = new Set(CATEGORIES.map(c => c.id));
     const category = validCats.has(h.category) ? h.category : 'morning';
     const catMeta = CATEGORIES.find(c => c.id === category);
@@ -237,19 +242,114 @@ window.OrbitCalendar = (() => {
       category,
       color: h.color || (catMeta ? catMeta.color : '#171715'),
       cardTheme,
+      createdAt: typeof h.createdAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(h.createdAt)
+        ? h.createdAt
+        : fallbackDate,
     };
   }
 
   function normalizeState(parsed) {
     if (!parsed || typeof parsed !== 'object') return createStarterState();
+    const today = getTodayKey();
+    const startedAt = typeof parsed.startedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.startedAt)
+      ? parsed.startedAt
+      : today;
+
+    const habits = Array.isArray(parsed.habits)
+      ? parsed.habits.map((h, i) => normalizeHabit(h, i, startedAt))
+      : DEFAULT_HABITS.map(h => ({ ...h, createdAt: startedAt }));
+
+    const validHabitIds = new Set(habits.map(h => h.id));
+    const logs = {};
+    if (parsed.logs && typeof parsed.logs === 'object') {
+      for (const [k, v] of Object.entries(parsed.logs)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(v)) {
+          const clean = Array.from(new Set(v.filter(id => validHabitIds.has(id))));
+          if (clean.length) logs[k] = clean;
+        }
+      }
+    }
+
     return {
-      habits: Array.isArray(parsed.habits)
-        ? parsed.habits.map((h, i) => normalizeHabit(h, i))
-        : DEFAULT_HABITS.map(h => ({ ...h })),
-      logs: parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {},
+      habits,
+      logs,
       notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
+      dayUpdatedAt: parsed.dayUpdatedAt && typeof parsed.dayUpdatedAt === 'object' ? parsed.dayUpdatedAt : {},
+      deletedHabitIds: parsed.deletedHabitIds && typeof parsed.deletedHabitIds === 'object' ? parsed.deletedHabitIds : {},
+      startedAt,
       theme: parsed.theme === 'editorial' ? 'editorial' : 'studio',
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Conflict-free merge between local and cloud states using per-day timestamps
+   * and deleted-habit tombstones so phone and desktop edits never wipe each other.
+   */
+  function mergeStates(localRaw, cloudRaw) {
+    const local = normalizeState(localRaw);
+    const cloud = normalizeState(cloudRaw);
+
+    const cloudTime = Date.parse(cloud.updatedAt || 0) || 0;
+    const localTime = Date.parse(local.updatedAt || 0) || 0;
+    const newer = cloudTime >= localTime ? cloud : local;
+    const older = cloudTime >= localTime ? local : cloud;
+
+    // Merge deleted tombstones
+    const deletedHabitIds = { ...older.deletedHabitIds, ...newer.deletedHabitIds };
+
+    // Merge habits: keep newer order, add unique non-deleted habits from older
+    const habitMap = new Map();
+    newer.habits.forEach((h) => {
+      if (!deletedHabitIds[h.id]) habitMap.set(h.id, h);
+    });
+    older.habits.forEach((h) => {
+      if (!deletedHabitIds[h.id] && !habitMap.has(h.id)) {
+        habitMap.set(h.id, h);
+      }
+    });
+    const habits = Array.from(habitMap.values());
+    const validIds = new Set(habits.map(h => h.id));
+
+    // Merge daily logs & notes per dateKey using per-day timestamp
+    const allDates = new Set([
+      ...Object.keys(local.logs),
+      ...Object.keys(cloud.logs),
+      ...Object.keys(local.notes),
+      ...Object.keys(cloud.notes),
+      ...Object.keys(local.dayUpdatedAt),
+      ...Object.keys(cloud.dayUpdatedAt),
+    ]);
+
+    const logs = {};
+    const notes = {};
+    const dayUpdatedAt = {};
+
+    allDates.forEach((dk) => {
+      const lt = Date.parse(local.dayUpdatedAt[dk] || 0) || (local.logs[dk] || local.notes[dk] ? localTime : 0);
+      const ct = Date.parse(cloud.dayUpdatedAt[dk] || 0) || (cloud.logs[dk] || cloud.notes[dk] ? cloudTime : 0);
+      const winner = ct >= lt ? cloud : local;
+
+      const dayArr = (winner.logs[dk] || []).filter(id => validIds.has(id));
+      if (dayArr.length) logs[dk] = Array.from(new Set(dayArr));
+
+      const note = winner.notes[dk];
+      if (typeof note === 'string' && note.trim()) notes[dk] = note.trim();
+
+      if (winner.dayUpdatedAt[dk]) dayUpdatedAt[dk] = winner.dayUpdatedAt[dk];
+    });
+
+    const startedAt = [local.startedAt, cloud.startedAt].filter(Boolean).sort()[0] || getTodayKey();
+
+    return {
+      habits,
+      logs,
+      notes,
+      dayUpdatedAt,
+      deletedHabitIds,
+      startedAt,
+      theme: newer.theme,
+      updatedAt: new Date(Math.max(cloudTime, localTime, Date.now())).toISOString(),
     };
   }
 
@@ -320,9 +420,24 @@ window.OrbitCalendar = (() => {
   }
 
   /**
-   * Computes done vs. missed counts and a recent 60-slot dot window for a single habit.
+   * Computes accurate done vs. missed counts starting from the habit's start date
+   * (or earliest logged date for that habit), plus a 60-slot dot window.
    */
-  function computeHabitStats(state, habitId, todayKey, yearDays) {
+  function computeHabitStats(state, habitOrId, todayKey, yearDays) {
+    const habit = typeof habitOrId === 'string'
+      ? state.habits.find(h => h.id === habitOrId)
+      : habitOrId;
+    const habitId = typeof habitOrId === 'string' ? habitOrId : (habit ? habit.id : '');
+
+    let baselineStart = (habit && habit.createdAt) || state.startedAt || todayKey;
+    // If the user manually logged an earlier day (e.g. Jan 1), start tracking from that day
+    for (const d of yearDays) {
+      if ((state.logs[d.key] || []).includes(habitId)) {
+        if (d.key < baselineStart) baselineStart = d.key;
+        break;
+      }
+    }
+
     let doneCount = 0;
     let missedCount = 0;
     let elapsedCount = 0;
@@ -334,7 +449,7 @@ window.OrbitCalendar = (() => {
       const log = state.logs[d.key] || [];
       const isDone = log.includes(habitId);
       if (isDone) doneCount++;
-      if (d.key < todayKey) {
+      if (d.key >= baselineStart && d.key < todayKey) {
         elapsedCount++;
         if (!isDone) missedCount++;
       } else if (d.key === todayKey) {
@@ -342,7 +457,6 @@ window.OrbitCalendar = (() => {
       }
     });
 
-    // Build a 60-day dot matrix window centered on progress from Jan 1 (or trailing 60 days if >60 days in)
     const slots = [];
     const totalSlots = 60;
     const startIdx = Math.max(0, effectiveEnd - (totalSlots - 1));
@@ -355,7 +469,7 @@ window.OrbitCalendar = (() => {
       const log = state.logs[dayObj.key] || [];
       const isDone = log.includes(habitId);
       if (isDone) slots.push('done');
-      else if (dayObj.key < todayKey) slots.push('missed');
+      else if (dayObj.key >= baselineStart && dayObj.key < todayKey) slots.push('missed');
       else if (dayObj.key === todayKey) slots.push('today');
       else slots.push('future');
     }
@@ -384,6 +498,7 @@ window.OrbitCalendar = (() => {
     getTodayKey,
     createStarterState,
     normalizeState,
+    mergeStates,
     loadState,
     saveState,
     filterHabitsByScope,

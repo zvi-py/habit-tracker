@@ -8,6 +8,8 @@ window.OrbitSync = (() => {
   const EMAIL_KEY = 'habit_tracker_sync_email_v1';
 
   let pushTimer = null;
+  let hasDirtyPending = false;
+  let latestGetState = null;
 
   function getSession() {
     try {
@@ -80,6 +82,7 @@ window.OrbitSync = (() => {
       await request('/api/auth/logout', { method: 'POST' }).catch(() => {});
     }
     saveSession(null, null);
+    hasDirtyPending = false;
   }
 
   async function pullState() {
@@ -92,11 +95,13 @@ window.OrbitSync = (() => {
     return res;
   }
 
-  async function pushState(state) {
+  async function pushState(state, keepalive = false) {
     const sess = getSession();
     if (!sess) return { ok: false, unauthenticated: true };
+    hasDirtyPending = false;
     const res = await request('/api/state', {
       method: 'PUT',
+      keepalive,
       body: JSON.stringify({ state }),
     });
     if (res.status === 401) {
@@ -105,9 +110,17 @@ window.OrbitSync = (() => {
     return res;
   }
 
+  function flushPending() {
+    if (!hasDirtyPending || !latestGetState) return;
+    clearTimeout(pushTimer);
+    pushState(latestGetState(), true).catch(() => {});
+  }
+
   function schedulePush(getStateFn, onStatus) {
     const sess = getSession();
     if (!sess) return;
+    latestGetState = getStateFn;
+    hasDirtyPending = true;
     if (onStatus) onStatus('syncing');
     clearTimeout(pushTimer);
     pushTimer = setTimeout(async () => {
@@ -115,8 +128,13 @@ window.OrbitSync = (() => {
       if (onStatus) {
         onStatus(res.ok ? 'synced' : res.status === 401 ? 'signed_out' : 'offline');
       }
-    }, 350);
+    }, 300);
   }
+
+  window.addEventListener('pagehide', flushPending);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPending();
+  });
 
   function bindUI({ triggerBtn, getState, onCloudState }) {
     const dialog = document.getElementById('syncDialog');
@@ -124,12 +142,16 @@ window.OrbitSync = (() => {
     const authForm = document.getElementById('syncAuthForm');
     const emailInput = document.getElementById('syncEmailInput');
     const passInput = document.getElementById('syncPassInput');
+    const loginBtn = authForm ? authForm.querySelector('button[type="submit"]') : null;
     const registerBtn = document.getElementById('syncRegisterBtn');
     const errorMsg = document.getElementById('syncErrorMsg');
     const signedInBox = document.getElementById('syncSignedInBox');
     const accountEmailEl = document.getElementById('syncAccountEmail');
     const syncNowBtn = document.getElementById('syncNowBtn');
     const logoutBtn = document.getElementById('syncLogoutBtn');
+    let authInFlight = false;
+
+    latestGetState = getState;
 
     function setBadge(statusText) {
       if (!triggerBtn) return;
@@ -151,43 +173,74 @@ window.OrbitSync = (() => {
 
     function refreshDialog() {
       const sess = getSession();
-      errorMsg.hidden = true;
+      if (errorMsg) errorMsg.hidden = true;
       if (sess) {
-        authForm.hidden = true;
-        signedInBox.hidden = false;
-        accountEmailEl.textContent = sess.email;
+        if (authForm) authForm.hidden = true;
+        if (signedInBox) signedInBox.hidden = false;
+        if (accountEmailEl) accountEmailEl.textContent = sess.email;
       } else {
-        authForm.hidden = false;
-        signedInBox.hidden = true;
+        if (authForm) authForm.hidden = false;
+        if (signedInBox) signedInBox.hidden = true;
       }
       setBadge('synced');
     }
 
     function showError(msg) {
+      if (!errorMsg) return;
       errorMsg.textContent = msg || 'Unable to sync. Try again.';
       errorMsg.hidden = false;
     }
 
+    function setAuthLoading(busy, isRegister) {
+      authInFlight = busy;
+      if (loginBtn) {
+        loginBtn.disabled = busy;
+        loginBtn.textContent = busy && !isRegister ? 'Signing in…' : 'Sign In';
+      }
+      if (registerBtn) {
+        registerBtn.disabled = busy;
+        registerBtn.textContent = busy && isRegister ? 'Creating…' : 'Create Account';
+      }
+    }
+
+    function mergeAndApply(cloudState) {
+      const Cal = window.OrbitCalendar;
+      const local = getState();
+      const merged = Cal && Cal.mergeStates ? Cal.mergeStates(local, cloudState) : cloudState;
+      if (onCloudState) onCloudState(merged);
+      return merged;
+    }
+
     async function handleAuth(isRegister) {
+      if (authInFlight) return;
       const email = emailInput.value.trim();
       const pass = passInput.value;
       if (!email || pass.length < 6) {
         showError('Enter a valid email and password (at least 6 characters).');
         return;
       }
-      errorMsg.hidden = true;
-      const res = isRegister
-        ? await register(email, pass, getState())
-        : await login(email, pass, getState());
-      if (!res.ok) {
-        showError(res.data && res.data.error ? res.data.error : 'Authentication failed.');
-        return;
+      if (errorMsg) errorMsg.hidden = true;
+      setAuthLoading(true, isRegister);
+      try {
+        const res = isRegister
+          ? await register(email, pass, getState())
+          : await login(email, pass, getState());
+        if (!res.ok) {
+          showError(res.data && res.data.error ? res.data.error : 'Authentication failed.');
+          return;
+        }
+        if (res.data && res.data.state) {
+          const merged = mergeAndApply(res.data.state);
+          // Push merged state back so both devices converge immediately
+          pushState(merged).catch(() => {});
+        }
+        refreshDialog();
+        dialog.close();
+      } catch {
+        showError('Network error. Check your connection and try again.');
+      } finally {
+        setAuthLoading(false, isRegister);
       }
-      if (res.data && res.data.state && onCloudState) {
-        onCloudState(res.data.state);
-      }
-      refreshDialog();
-      dialog.close();
     }
 
     if (triggerBtn) {
@@ -212,9 +265,10 @@ window.OrbitSync = (() => {
       syncNowBtn.addEventListener('click', async () => {
         setBadge('syncing');
         const pull = await pullState();
-        if (pull.ok && pull.data && pull.data.state && onCloudState) {
-          onCloudState(pull.data.state);
-          setBadge('synced');
+        if (pull.ok && pull.data && pull.data.state) {
+          const merged = mergeAndApply(pull.data.state);
+          const push = await pushState(merged);
+          setBadge(push.ok ? 'synced' : 'offline');
         } else {
           const push = await pushState(getState());
           setBadge(push.ok ? 'synced' : 'offline');
@@ -231,20 +285,15 @@ window.OrbitSync = (() => {
 
     refreshDialog();
 
-    // Auto-pull latest cloud state on page load if signed in
+    // Auto-pull & conflict-free merge on page load if signed in
     if (getSession()) {
       pullState().then((res) => {
-        if (res.ok && res.data && res.data.state && onCloudState) {
-          const local = getState();
-          const cloudTime = Date.parse(res.data.updatedAt || res.data.state.updatedAt || 0);
-          const localTime = Date.parse(local.updatedAt || 0);
-          const localHasLogs = Object.keys(local.logs || {}).length > 0;
-          if (!localHasLogs || cloudTime >= localTime) {
-            onCloudState(res.data.state);
-          } else {
-            pushState(local);
-          }
+        if (res.ok && res.data && res.data.state) {
+          const merged = mergeAndApply(res.data.state);
+          pushState(merged).catch(() => {});
           setBadge('synced');
+        } else if (res.ok && !res.data.state) {
+          pushState(getState()).then((p) => setBadge(p.ok ? 'synced' : 'offline'));
         } else if (res.status === 401) {
           setBadge('signed_out');
         }
