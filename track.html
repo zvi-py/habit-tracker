@@ -6,6 +6,7 @@
   <title>Habit Tracker — Daily Habits</title>
   <meta name="description" content="Daily Routine and Daily Non-Negotiables habit tracker." />
   <meta name="theme-color" content="#F4F1EA" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Habit Tracker" />
@@ -19,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body data-theme="studio" data-view="tracking">
   <div class="paper-grain" aria-hidden="true"></div>
@@ -63,7 +64,10 @@
           <button type="button" class="habit-tab" data-tab="nonneg" role="tab" aria-selected="false">Non-Negotiables</button>
           <button type="button" class="habit-tab" data-tab="all" role="tab" aria-selected="false">All Habits</button>
         </div>
-        <span id="dayProgressBadge" class="progress-badge">0 / 39 done</span>
+        <div class="habits-top-right">
+          <button type="button" id="hideDoneBtn" class="pill-btn subtle" title="Hide completed habits so you only see what is left">Hide done</button>
+          <span id="dayProgressBadge" class="progress-badge">0 / 39 done</span>
+        </div>
       </div>
 
       <div id="habitGroupsContainer" class="habit-columns" aria-label="Habits organized by time of day"></div>
@@ -199,9 +203,9 @@
     </div>
   </dialog>
 
-  <script src="calendar-math.js?v=11"></script>
-  <script src="sync.js?v=11"></script>
-  <script src="dotmatrix.js?v=11"></script>
-  <script src="track.js?v=11"></script>
+  <script src="calendar-math.js?v=12"></script>
+  <script src="sync.js?v=12"></script>
+  <script src="dotmatrix.js?v=12"></script>
+  <script src="track.js?v=12"></script>
 </body>
 </html>

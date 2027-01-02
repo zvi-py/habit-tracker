@@ -19,8 +19,16 @@
 
   let linkedHabitId = state.habits[0] ? state.habits[0].id : 'all';
   let activeTab = 'routine'; // 'routine' | 'nonneg' | 'all'
-  let visualFilter = 'all'; // 'all' | 'consistent' | 'needs_work' | 'cat:morning' | ...
+  let visualFilter = 'tab'; // 'tab' | 'all' | 'consistent' | 'needs_work' | 'cat:...'
+  let hideDone = false;
   let editingHabitId = null;
+
+  function getNowCategoryId() {
+    const hr = new Date().getHours();
+    if (hr < 12) return 'morning';
+    if (hr < 17) return 'day';
+    return 'night';
+  }
 
   // DOM References
   const prevDayBtn = document.getElementById('prevDayBtn');
@@ -31,6 +39,7 @@
 
   const selectedDateMetaEl = document.getElementById('selectedDateMeta');
   const selectedDateTitleEl = document.getElementById('selectedDateTitle');
+  const hideDoneBtn = document.getElementById('hideDoneBtn');
   const dayProgressBadgeEl = document.getElementById('dayProgressBadge');
   const habitTabsEl = document.getElementById('habitTabs');
   const habitGroupsEl = document.getElementById('habitGroupsContainer');
@@ -157,8 +166,8 @@
     matrixChip.className = `habit-matrix-chip ${isLinked ? 'active' : ''}`;
     matrixChip.style.setProperty('--chip-bg', cardTheme.bg);
     matrixChip.style.setProperty('--chip-fg', cardTheme.fg);
-    matrixChip.title = 'Link bottom colored overview to this habit';
-    matrixChip.innerHTML = `<span class="chip-dot"></span><span>${stats.doneCount}d·${stats.missedCount}m</span>`;
+    matrixChip.title = `${stats.doneCount} done · ${stats.missedCount} missed (click to focus widget)`;
+    matrixChip.innerHTML = `<span class="chip-dot"></span><span>${stats.doneCount}d</span>`;
     matrixChip.addEventListener('click', (e) => {
       e.stopPropagation();
       linkedHabitId = habit.id;
@@ -222,17 +231,21 @@
     habitGroupsEl.innerHTML = '';
     habitGroupsEl.className = `habit-columns cols-${activeTab}`;
 
+    const nowCatId = getNowCategoryId();
+
     visibleCategories.forEach((cat) => {
       const habits = state.habits.filter(h => h.category === cat.id);
+      const visibleHabits = hideDone ? habits.filter(h => !dayLogs.includes(h.id)) : habits;
       const catDone = habits.filter(h => dayLogs.includes(h.id)).length;
+      const isNow = isToday && cat.id === nowCatId;
 
       const col = document.createElement('section');
-      col.className = 'habit-column';
+      col.className = `habit-column ${isNow ? 'is-now' : ''}`;
 
       const head = document.createElement('div');
       head.className = 'habit-group-head';
       head.innerHTML = `
-        <span class="habit-group-title"><span class="swatch" style="background:${cat.color}"></span> ${escapeHtml(cat.label)}</span>
+        <span class="habit-group-title"><span class="swatch" style="background:${cat.color}"></span> ${escapeHtml(cat.label)} ${isNow ? '<span class="now-pill">Now</span>' : ''}</span>
         <span class="habit-head-right">
           <span class="habit-group-count">${catDone} / ${habits.length}</span>
           <button type="button" class="col-add-btn" title="Add habit to ${escapeHtml(cat.label)}">+ Add</button>
@@ -255,8 +268,15 @@
         empty.style.padding = '8px 4px';
         empty.textContent = `No habits in ${cat.label} yet.`;
         ul.appendChild(empty);
+      } else if (visibleHabits.length === 0) {
+        const doneMsg = document.createElement('li');
+        doneMsg.style.fontSize = '12.5px';
+        doneMsg.style.color = 'var(--ink-soft)';
+        doneMsg.style.padding = '10px 6px';
+        doneMsg.textContent = `All ${habits.length} done ✓`;
+        ul.appendChild(doneMsg);
       } else {
-        habits.forEach((habit) => {
+        visibleHabits.forEach((habit) => {
           const globalIdx = state.habits.findIndex(h => h.id === habit.id);
           ul.appendChild(buildHabitListItem(habit, Math.max(0, globalIdx), dayLogs));
         });
@@ -283,8 +303,18 @@
     needsWorkCountPillEl.textContent = `${needsWorkTotal} needs work`;
 
     // Visual filter pills
+    const tabCatIds = new Set(
+      Cal.CATEGORIES.filter(c => activeTab === 'all' || c.tab === activeTab).map(c => c.id)
+    );
+    const tabLabel = activeTab === 'routine'
+      ? `Routine (${enriched.filter(e => tabCatIds.has(e.habit.category)).length})`
+      : activeTab === 'nonneg'
+        ? `Non-Negotiables (${enriched.filter(e => tabCatIds.has(e.habit.category)).length})`
+        : `All (${enriched.length})`;
+
     const filterOptions = [
-      { id: 'all', label: `All (${enriched.length})` },
+      { id: 'tab', label: tabLabel },
+      ...(activeTab !== 'all' ? [{ id: 'all', label: `All (${enriched.length})` }] : []),
       { id: 'consistent', label: `Consistent (${consistentTotal})` },
       { id: 'needs_work', label: `Needs work (${needsWorkTotal})` },
       ...Cal.CATEGORIES.map(c => ({ id: `cat:${c.id}`, label: c.label })),
@@ -345,6 +375,7 @@
 
     // Filter cards for bottom colorful grid
     const filteredCards = enriched.filter((item) => {
+      if (visualFilter === 'tab') return tabCatIds.has(item.habit.category);
       if (visualFilter === 'all') return true;
       if (visualFilter === 'consistent') return item.status.key === 'consistent';
       if (visualFilter === 'needs_work') return item.status.key === 'needs_work';
@@ -522,9 +553,18 @@
         newHabitCategoryEl.value = 'morning';
       }
       editingHabitId = null;
-      renderTopColumns();
+      renderAll();
     });
   });
+
+  if (hideDoneBtn) {
+    hideDoneBtn.addEventListener('click', () => {
+      hideDone = !hideDone;
+      hideDoneBtn.classList.toggle('is-active-filter', hideDone);
+      hideDoneBtn.textContent = hideDone ? 'Show all' : 'Hide done';
+      renderTopColumns();
+    });
+  }
 
   prevDayBtn.addEventListener('click', () => shiftSelectedDay(-1));
   nextDayBtn.addEventListener('click', () => shiftSelectedDay(1));

@@ -23,15 +23,15 @@ window.OrbitCalendar = (() => {
 
   const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-  // Signature Studio colored dot-matrix card themes (Pin 2 aesthetic)
+  // Refined harmonious colored dot-matrix card themes (calm gallery contrast)
   const CARD_THEMES = [
-    { id: 'orange', bg: '#F14E23', fg: '#FFFDF8', dotOn: '#FFFDF8', dotMiss: 'rgba(255,253,248,0.28)', dotFuture: 'rgba(255,253,248,0.13)' },
-    { id: 'lime', bg: '#CEF33B', fg: '#14170E', dotOn: '#14170E', dotMiss: 'rgba(20,23,14,0.28)', dotFuture: 'rgba(20,23,14,0.11)' },
-    { id: 'cobalt', bg: '#2139F4', fg: '#F7F9FF', dotOn: '#F7F9FF', dotMiss: 'rgba(247,249,255,0.28)', dotFuture: 'rgba(247,249,255,0.13)' },
-    { id: 'stone', bg: '#E7E4DB', fg: '#171715', dotOn: '#171715', dotMiss: 'rgba(200,90,50,0.45)', dotFuture: 'rgba(23,23,21,0.10)' },
-    { id: 'midnight', bg: '#0F1430', fg: '#F4F6FF', dotOn: '#F4F6FF', dotMiss: 'rgba(241,78,35,0.48)', dotFuture: 'rgba(244,246,255,0.14)' },
-    { id: 'forest', bg: '#1B4D3E', fg: '#F2FAF6', dotOn: '#CEF33B', dotMiss: 'rgba(242,250,246,0.26)', dotFuture: 'rgba(242,250,246,0.11)' },
-    { id: 'plum', bg: '#4A2B5E', fg: '#FAF6FF', dotOn: '#FAF6FF', dotMiss: 'rgba(250,246,255,0.28)', dotFuture: 'rgba(250,246,255,0.13)' },
+    { id: 'orange', bg: '#F25C36', fg: '#FFFDF8', dotOn: '#FFFDF8', dotMiss: 'rgba(255,253,248,0.34)', dotFuture: 'rgba(255,253,248,0.14)' },
+    { id: 'lime', bg: '#D6EC62', fg: '#181C10', dotOn: '#181C10', dotMiss: 'rgba(24,28,16,0.32)', dotFuture: 'rgba(24,28,16,0.11)' },
+    { id: 'cobalt', bg: '#334CE8', fg: '#F8FAFF', dotOn: '#F8FAFF', dotMiss: 'rgba(248,250,255,0.32)', dotFuture: 'rgba(248,250,255,0.14)' },
+    { id: 'stone', bg: '#EAE6DC', fg: '#171715', dotOn: '#171715', dotMiss: 'rgba(200,90,50,0.48)', dotFuture: 'rgba(23,23,21,0.11)' },
+    { id: 'midnight', bg: '#161C38', fg: '#F4F6FF', dotOn: '#F4F6FF', dotMiss: 'rgba(242,92,54,0.55)', dotFuture: 'rgba(244,246,255,0.15)' },
+    { id: 'forest', bg: '#235344', fg: '#F3FAF6', dotOn: '#D6EC62', dotMiss: 'rgba(243,250,246,0.30)', dotFuture: 'rgba(243,250,246,0.12)' },
+    { id: 'plum', bg: '#553869', fg: '#FAF6FF', dotOn: '#FAF6FF', dotMiss: 'rgba(250,246,255,0.32)', dotFuture: 'rgba(250,246,255,0.14)' },
   ];
 
   const CATEGORIES = [
